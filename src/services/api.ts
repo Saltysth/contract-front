@@ -893,7 +893,8 @@ export async function batchDeleteReviewRules(ids: number[]): Promise<number> {
  * @returns Promise<boolean> 操作结果
  */
 export async function toggleReviewRuleStatus(id: number, enabled: boolean): Promise<boolean> {
-  await http.patch(API_CONFIG.PREFIX_MANAGEMENT + `/review-rules/${id}/status`, { enabled }, {
+  const endpoint = enabled ? 'enable' : 'disable';
+  await http.put(API_CONFIG.PREFIX_MANAGEMENT + `/review-rules/${id}/${endpoint}`, {}, {
     auth: true
   });
   return true;
