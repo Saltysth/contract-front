@@ -1,0 +1,1414 @@
+import React, { useState } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { Card, CardContent, CardHeader, CardTitle } from './ui/card';
+import { Button } from './ui/button';
+import { Input } from './ui/input';
+import { Label } from './ui/label';
+import { Textarea } from './ui/textarea';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from './ui/select';
+import { Switch } from './ui/switch';
+import { Checkbox } from './ui/checkbox';
+import { Separator } from './ui/separator';
+import { Badge } from './ui/badge';
+import { Progress } from './ui/progress';
+import { RadioGroup, RadioGroupItem } from './ui/radio-group';
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from './ui/table';
+import { toast } from "sonner@2.0.3";
+import { 
+  Upload, 
+  FileText, 
+  ChevronRight, 
+  ChevronLeft,
+  Search,
+  Settings,
+  Play,
+  AlertTriangle,
+  CheckCircle,
+  Info,
+  X,
+  Save,
+  RotateCcw,
+  Eye,
+  ChevronDown,
+  ChevronRight as ChevronRightIcon,
+  Plus,
+  Trash2,
+  Edit2,
+  AlertCircle
+} from 'lucide-react';
+
+const contractTypes = [
+  { id: 'purchase', name: '采购合同', description: '货物或服务采购相关合同', industry: 'general' },
+  { id: 'service', name: '服务合同', description: '服务提供或外包相关合同', industry: 'general' },
+  { id: 'lease', name: '租赁合同', description: '房屋、设备等租赁合同', industry: 'real_estate' },
+  { id: 'employment', name: '劳动合同', description: '员工雇佣相关合同', industry: 'hr' },
+  { id: 'partnership', name: '合作协议', description: '商业合作伙伴关系协议', industry: 'general' },
+  { id: 'other', name: '其他', description: '自定义合同类型', industry: 'general' }
+];
+
+const industries = [
+  { id: 'general', name: '通用行业' },
+  { id: 'technology', name: '科技行业' },
+  { id: 'finance', name: '金融行业' },
+  { id: 'real_estate', name: '房地产行业' },
+  { id: 'manufacturing', name: '制造业' },
+  { id: 'healthcare', name: '医疗行业' }
+];
+
+const currencies = [
+  { id: 'CNY', name: '人民币(CNY)' },
+  { id: 'USD', name: '美元(USD)' },
+  { id: 'EUR', name: '欧元(EUR)' },
+  { id: 'HKD', name: '港币(HKD)' }
+];
+
+const clauseKinds = [
+  { 
+    id: 'basic', 
+    name: '基础条款',
+    children: [
+      { id: 'parties', name: '合同主体', description: '合同当事人信息', content: '甲方：XXX公司，乙方：YYY公司...', needExtraction: true, skipReview: false, order: 1 },
+      { id: 'subject', name: '合同标的', description: '合同核心内容描述', content: '本合同约定甲方向乙方提供...', needExtraction: true, skipReview: false, order: 2 },
+      { id: 'term', name: '合同期限', description: '合同有效期限', content: '合同期限为2024年1月1日至2025年12月31日...', needExtraction: true, skipReview: false, order: 3 }
+    ]
+  },
+  { 
+    id: 'commercial', 
+    name: '商务条款',
+    children: [
+      { id: 'payment', name: '付款条款', description: '支付方式、时间、条件', content: '乙方应在收到发票后30天内付款...', needExtraction: true, skipReview: false, order: 1 },
+      { id: 'price', name: '价格条款', description: '价格确定和调整机制', content: '合同总价为人民币100万元...', needExtraction: true, skipReview: false, order: 2 },
+      { id: 'delivery', name: '交付条款', description: '交付时间、地点、验收', content: '甲方应在合同签署后60天内完成交付...', needExtraction: true, skipReview: false, order: 3 }
+    ]
+  },
+  { 
+    id: 'legal', 
+    name: '法律条款',
+    children: [
+      { id: 'liability', name: '责任条款', description: '违约责任、赔偿条款', content: '如一方违约，应承担违约金...', needExtraction: true, skipReview: false, order: 1 },
+      { id: 'termination', name: '终止条款', description: '合同终止条件和程序', content: '任一方可提前30天书面通知终止合同...', needExtraction: false, skipReview: false, order: 2 },
+      { id: 'dispute', name: '争议解决', description: '纠纷处理和仲裁条款', content: '因本合同引起的争议应通过协商解决...', needExtraction: true, skipReview: false, order: 3 }
+    ]
+  },
+  { 
+    id: 'protection', 
+    name: '保护条款',
+    children: [
+      { id: 'confidentiality', name: '保密条款', description: '信息保密相关约定', content: '双方应对本合同内容及执行过程中知悉的商业秘密...', needExtraction: true, skipReview: false, order: 1 },
+      { id: 'intellectual', name: '知识产权', description: '知识产权归属和使用', content: '因履行本合同产生的知识产权归属...', needExtraction: false, skipReview: false, order: 2 },
+      { id: 'force_majeure', name: '不可抗力', description: '不可抗力事件处理', content: '因不可抗力导致无法履行合同的...', needExtraction: true, skipReview: true, order: 3 }
+    ]
+  }
+];
+
+const reviewItems = [
+  { id: 'risk_assessment', name: '风险评估', description: '识别潜在法律和商业风险' },
+  { id: 'compliance_check', name: '合规检查', description: '检查是否符合相关法律法规' },
+  { id: 'terms_analysis', name: '条款分析', description: '分析关键条款的合理性' },
+  { id: 'precedent_comparison', name: '先例对比', description: '与类似合同条款对比' },
+  { id: 'completion_check', name: '完整性检查', description: '检查必要条款是否齐��' }
+];
+
+const rules = [
+  { id: 'payment_terms_rule', name: '付款条款规则', description: '检查付款时间不超过90天', enabled: true, applicableKinds: ['payment', 'commercial'] },
+  { id: 'liability_cap_rule', name: '责任上限规则', description: '验证责任上限条款设置', enabled: true, applicableKinds: ['liability', 'legal'] },
+  { id: 'termination_notice_rule', name: '终止通知规则', description: '确保终止通知期不少于30天', enabled: true, applicableKinds: ['termination', 'legal'] },
+  { id: 'ip_ownership_rule', name: '知识产权规则', description: '明确知识产权归属', enabled: false, applicableKinds: ['intellectual', 'protection'] },
+  { id: 'confidentiality_rule', name: '保密条款规则', description: '检查保密期限和范围', enabled: true, applicableKinds: ['confidentiality', 'protection'] }
+];
+
+const stepTitles = [
+  '上传合同与附件',
+  '识别类型与基础信息', 
+  '条款抽取与分类',
+  '选择审查项',
+  '规则与提示词（术语库）',
+  '确认并创建任务'
+];
+
+export function ContractWizard() {
+  const navigate = useNavigate();
+  const [currentStep, setCurrentStep] = useState(1);
+  const [isDraft, setIsDraft] = useState(false);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [extractionStatus, setExtractionStatus] = useState<'pending' | 'success' | 'failed'>('success');
+  const [reviewMode, setReviewMode] = useState<'all' | 'partial' | 'custom'>('all');
+  const [expandedGroups, setExpandedGroups] = useState<string[]>(['basic', 'commercial', 'legal', 'protection']);
+  const [showSkip, setShowSkip] = useState(false);
+  const [errors, setErrors] = useState<{[key: string]: string}>({});
+  
+  const [formData, setFormData] = useState({
+    // Step 1: Upload
+    files: [{ name: '软件采购合同-示例.pdf', size: 2300000, type: 'application/pdf' }] as {name: string, size: number, type: string}[],
+    title: '',
+    businessTags: [] as string[],
+    
+    // Step 2: Contract Info
+    contractType: '',
+    detectedType: 'purchase',
+    industry: '',
+    currency: 'CNY',
+    recognitionConfidence: 0.95,
+    
+    // Step 3: Clause Extraction
+    extractedClauses: clauseKinds,
+    
+    // Step 4: Review Items
+    selectedReviewItems: reviewItems.map(item => item.id),
+    
+    // Step 5: Rules and Prompts
+    enabledRules: rules.filter(r => r.enabled).map(r => r.id),
+    promptGroup: 'standard',
+    glossaryEnabled: true,
+    
+    // Step 6: Final confirmation
+    executionStrategy: {
+      concurrency: 3,
+      autoRetry: 1
+    }
+  });
+
+  const totalSteps = 6;
+  const progress = (currentStep / totalSteps) * 100;
+
+  const validateStep = (step: number) => {
+    const newErrors: {[key: string]: string} = {};
+    
+    switch (step) {
+      case 1:
+        if (!formData.title.trim()) {
+          newErrors.title = '合同标题为必填项';
+        } else if (formData.title.trim().length > 100) {
+          newErrors.title = '合同标题不能超过100个字符';
+        }
+        if (formData.files.length === 0) {
+          newErrors.files = '请至少上传一个合同文件';
+        }
+        break;
+      case 2:
+        if (!formData.contractType) {
+          newErrors.contractType = '请选择合同类型';
+        }
+        break;
+      case 3:
+        const hasExtractedClauses = formData.extractedClauses.flatMap(g => g.children || []).some(c => c.needExtraction);
+        if (!hasExtractedClauses) {
+          newErrors.clauses = '请至少选择一个条款进行抽取';
+        }
+        break;
+      case 4:
+        if (reviewMode === 'partial' || reviewMode === 'custom') {
+          if (formData.selectedReviewItems.length === 0) {
+            newErrors.reviewItems = '请至少选择一个审查项目';
+          }
+        }
+        break;
+      case 5:
+        if (formData.enabledRules.length === 0) {
+          newErrors.rules = '请至少启用一条审查规则';
+        }
+        if (!formData.promptGroup) {
+          newErrors.promptGroup = '请选择提示词分组';
+        }
+        break;
+    }
+    
+    setErrors(newErrors);
+    return Object.keys(newErrors).length === 0;
+  };
+
+  const canProceed = () => {
+    // Remove all restrictions - allow navigation to any step
+    return true;
+  };
+
+  const handleNext = () => {
+    if (currentStep < totalSteps) {
+      if (currentStep === 2) {
+        setExtractionStatus('success');
+      }
+      setCurrentStep(currentStep + 1);
+      setErrors({});
+    }
+  };
+
+  const handlePrevious = () => {
+    if (currentStep > 1) {
+      setCurrentStep(currentStep - 1);
+      setErrors({});
+    }
+  };
+
+  const handleStepClick = (step: number) => {
+    setCurrentStep(step);
+    setErrors({});
+  };
+
+  const handleSubmit = async () => {
+    if (!validateStep(currentStep)) return;
+    
+    setIsSubmitting(true);
+    
+    try {
+      const taskId = 'task-' + Date.now();
+      await new Promise(resolve => setTimeout(resolve, 2000));
+      
+      toast.success('审查任务已创建，正在执行中...');
+      navigate(`/tasks/${taskId}`);
+    } catch (error) {
+      toast.error('创建任务失败，请重试');
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
+  const renderStepContent = () => {
+    switch (currentStep) {
+      case 1:
+        return (
+          <div className="space-y-6">
+            <div>
+              <h3 className="text-2xl font-medium mb-2">上传合同与附件</h3>
+              <p className="text-gray-600 text-sm">支持PDF、Word、图片格式，单个文件不超过20MB，总量不超过100MB</p>
+            </div>
+            
+            <div className="space-y-4">
+              <div className="border-2 border-dashed border-gray-300 rounded-lg p-8 text-center hover:border-blue-400 transition-colors duration-200">
+                <Upload className="h-12 w-12 text-gray-400 mx-auto mb-4" />
+                <div className="space-y-2">
+                  <p className="font-medium">点击上传或拖拽文件到此处</p>
+                  <p className="text-gray-500 text-sm">支持 PDF、Word、图片格式，单个文件不超过 20MB</p>
+                </div>
+                <Button className="mt-4" variant="outline">
+                  <Upload className="h-4 w-4 mr-2" />
+                  选择文件
+                </Button>
+              </div>
+
+              {/* File List */}
+              {formData.files.length > 0 && (
+                <div className="space-y-3">
+                  <div className="flex items-center justify-between">
+                    <span className="font-medium">已上传文件 ({formData.files.length})</span>
+                    <Button variant="ghost" size="sm" onClick={() => setFormData({...formData, files: []})}>
+                      清空
+                    </Button>
+                  </div>
+                  <div className="border rounded-lg divide-y">
+                    {formData.files.map((file, index) => (
+                      <div key={index} className="p-4 flex items-center justify-between">
+                        <div className="flex items-center space-x-3">
+                          <FileText className="h-8 w-8 text-blue-600" />
+                          <div>
+                            <p className="font-medium">{file.name}</p>
+                            <p className="text-gray-500 text-sm">
+                              {file.type.includes('pdf') ? 'PDF文档' : 'Word文档'} • {(file.size / 1024 / 1024).toFixed(1)} MB
+                            </p>
+                          </div>
+                        </div>
+                        <Button variant="ghost" size="sm" onClick={() => {
+                          const newFiles = formData.files.filter((_, i) => i !== index);
+                          setFormData({...formData, files: newFiles});
+                        }}>
+                          <X className="h-4 w-4" />
+                        </Button>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+              <div>
+                <Label htmlFor="title" className="flex items-center">
+                  合同标题 <span className="text-red-500 ml-1">*</span>
+                </Label>
+                <Input 
+                  id="title"
+                  value={formData.title}
+                  onChange={(e) => setFormData({...formData, title: e.target.value})}
+                  placeholder="请输入合同标题"
+                  className={`mt-1 ${errors.title ? 'border-red-500' : ''}`}
+                  maxLength={100}
+                />
+                <div className="flex justify-between mt-1">
+                  {errors.title && <p className="text-red-500 text-sm">{errors.title}</p>}
+                  <span className="text-gray-400 text-sm ml-auto">{formData.title.length}/100</span>
+                </div>
+              </div>
+              
+              <div>
+                <Label htmlFor="business-tags">业务标签（可选）</Label>
+                <div className="mt-1 space-y-2">
+                  <Input placeholder="添加业务标签，按回车确认" onKeyPress={(e) => {
+                    if (e.key === 'Enter' && e.currentTarget.value.trim()) {
+                      const newTag = e.currentTarget.value.trim();
+                      if (formData.businessTags.length < 10 && !formData.businessTags.includes(newTag)) {
+                        setFormData({...formData, businessTags: [...formData.businessTags, newTag]});
+                        e.currentTarget.value = '';
+                      }
+                    }
+                  }} />
+                  <div className="flex flex-wrap gap-2">
+                    {formData.businessTags.map((tag, index) => (
+                      <Badge key={index} variant="secondary" className="cursor-pointer">
+                        {tag}
+                        <X className="h-3 w-3 ml-1" onClick={() => {
+                          const newTags = formData.businessTags.filter((_, i) => i !== index);
+                          setFormData({...formData, businessTags: newTags});
+                        }} />
+                      </Badge>
+                    ))}
+                  </div>
+                  {formData.businessTags.length >= 10 && (
+                    <p className="text-gray-500 text-sm">最多添加10个标签</p>
+                  )}
+                </div>
+              </div>
+            </div>
+
+            {errors.files && (
+              <div className="p-3 bg-red-50 border border-red-200 rounded-lg">
+                <div className="flex items-center space-x-2">
+                  <AlertCircle className="h-4 w-4 text-red-600" />
+                  <p className="text-red-700 text-sm">{errors.files}</p>
+                </div>
+              </div>
+            )}
+          </div>
+        );
+
+      case 2:
+        return (
+          <div className="space-y-6">
+            <div>
+              <h3 className="text-2xl font-medium mb-2">识别类型与基础信息</h3>
+              <p className="text-gray-600 text-sm">系统已自动识别合同类型，请确认或调整</p>
+            </div>
+
+            {/* AI Recognition Result */}
+            <Card className="border-blue-200 bg-blue-50">
+              <CardContent className="p-4">
+                <div className="flex items-center justify-between mb-3">
+                  <div className="flex items-center space-x-2">
+                    <CheckCircle className="h-5 w-5 text-green-600" />
+                    <span className="font-medium">AI识别结果</span>
+                  </div>
+                  <Badge variant="outline" className="text-blue-600">
+                    置信度: {(formData.recognitionConfidence * 100).toFixed(0)}%
+                  </Badge>
+                </div>
+                <p className="text-blue-700">
+                  系统识别这是一份 <strong>采购合同</strong>，涉及软件产品采购，包含标准的付款、交付和责任条款。
+                </p>
+              </CardContent>
+            </Card>
+
+            {/* Contract Type Selection */}
+            <div>
+              <Label className="flex items-center">
+                合同类型 <span className="text-red-500 ml-1">*</span>
+              </Label>
+              <RadioGroup 
+                value={formData.contractType} 
+                onValueChange={(value) => setFormData({...formData, contractType: value})}
+                className="mt-2"
+              >
+                {contractTypes.map(type => (
+                  <div key={type.id} className="flex items-center space-x-2 p-3 border rounded-lg hover:bg-gray-50 transition-colors">
+                    <RadioGroupItem value={type.id} id={type.id} />
+                    <Label htmlFor={type.id} className="flex-1 cursor-pointer">
+                      <div className="font-medium">{type.name}</div>
+                      <div className="text-gray-500 text-sm">{type.description}</div>
+                    </Label>
+                    {type.id === formData.detectedType && (
+                      <Badge variant="outline" className="text-green-600">AI推荐</Badge>
+                    )}
+                  </div>
+                ))}
+              </RadioGroup>
+              {errors.contractType && (
+                <p className="text-red-500 text-sm mt-1">{errors.contractType}</p>
+              )}
+            </div>
+
+            {/* Additional Options */}
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+              <div>
+                <Label htmlFor="industry">所属行业（可选）</Label>
+                <Select value={formData.industry} onValueChange={(value) => setFormData({...formData, industry: value})}>
+                  <SelectTrigger className="mt-1">
+                    <SelectValue placeholder="请选择行业" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {industries.map(industry => (
+                      <SelectItem key={industry.id} value={industry.id}>
+                        {industry.name}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+
+              <div>
+                <Label htmlFor="currency">合同币种（可选）</Label>
+                <Select value={formData.currency} onValueChange={(value) => setFormData({...formData, currency: value})}>
+                  <SelectTrigger className="mt-1">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {currencies.map(currency => (
+                      <SelectItem key={currency.id} value={currency.id}>
+                        {currency.name}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+            </div>
+
+            {/* Recognition Log */}
+            <Card>
+              <CardHeader>
+                <CardTitle className="text-base">识别日志</CardTitle>
+              </CardHeader>
+              <CardContent>
+                <div className="space-y-2 text-sm">
+                  <div className="flex items-center space-x-2">
+                    <div className="w-2 h-2 bg-green-500 rounded-full"></div>
+                    <span className="text-gray-600">文档解析完成 (2.3s)</span>
+                  </div>
+                  <div className="flex items-center space-x-2">
+                    <div className="w-2 h-2 bg-green-500 rounded-full"></div>
+                    <span className="text-gray-600">类型识别完成 (1.8s)</span>
+                  </div>
+                  <div className="flex items-center space-x-2">
+                    <div className="w-2 h-2 bg-green-500 rounded-full"></div>
+                    <span className="text-gray-600">结构分析完成 (0.9s)</span>
+                  </div>
+                </div>
+              </CardContent>
+            </Card>
+          </div>
+        );
+
+      case 3:
+        return (
+          <div className="space-y-6">
+            <div>
+              <h3 className="text-2xl font-medium mb-2">条款抽取与分类</h3>
+              <p className="text-gray-600 text-sm">系统已自动抽取并分类合同条款，您可以查看和调整分类结果</p>
+            </div>
+
+            {extractionStatus === 'failed' && (
+              <Card className="border-red-200 bg-red-50">
+                <CardContent className="p-4">
+                  <div className="flex items-center justify-between">
+                    <div className="flex items-center space-x-2">
+                      <AlertTriangle className="h-5 w-5 text-red-600" />
+                      <span className="font-medium text-red-800">条款抽取失败</span>
+                    </div>
+                    <Button variant="outline" size="sm" onClick={() => setExtractionStatus('success')}>
+                      <RotateCcw className="h-4 w-4 mr-2" />
+                      重新抽取
+                    </Button>
+                  </div>
+                  <p className="text-red-700 mt-2">AI服务暂时不可用，请重试或联系管理员</p>
+                </CardContent>
+              </Card>
+            )}
+
+            <div className="grid grid-cols-12 gap-6">
+              {/* Left Sidebar - Category Tree */}
+              <div className="col-span-4">
+                <Card>
+                  <CardHeader>
+                    <CardTitle className="flex items-center justify-between text-base">
+                      <span>条款分类</span>
+                      <Button variant="ghost" size="sm" onClick={() => {
+                        const allExpanded = expandedGroups.length === formData.extractedClauses.length;
+                        setExpandedGroups(allExpanded ? [] : formData.extractedClauses.map(g => g.id));
+                      }}>
+                        {expandedGroups.length === formData.extractedClauses.length ? '全部收起' : '全部展开'}
+                      </Button>
+                    </CardTitle>
+                  </CardHeader>
+                  <CardContent className="p-0">
+                    <div className="space-y-1">
+                      {formData.extractedClauses.map((group) => (
+                        <div key={group.id}>
+                          <button
+                            onClick={() => {
+                              const isExpanded = expandedGroups.includes(group.id);
+                              if (isExpanded) {
+                                setExpandedGroups(expandedGroups.filter(id => id !== group.id));
+                              } else {
+                                setExpandedGroups([...expandedGroups, group.id]);
+                              }
+                            }}
+                            className="w-full flex items-center justify-between p-3 hover:bg-gray-50 border-b transition-colors"
+                          >
+                            <div className="flex items-center space-x-2">
+                              {expandedGroups.includes(group.id) ? (
+                                <ChevronDown className="h-4 w-4" />
+                              ) : (
+                                <ChevronRightIcon className="h-4 w-4" />
+                              )}
+                              <span className="font-medium">{group.name}</span>
+                            </div>
+                            <div className="flex items-center space-x-2">
+                              <Badge variant="outline" className="text-xs">
+                                {group.children?.filter(c => c.needExtraction).length || 0}
+                              </Badge>
+                              <div className="flex space-x-1">
+                                <Button
+                                  variant="ghost"
+                                  size="sm"
+                                  className="h-6 w-6 p-0"
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    const updated = [...formData.extractedClauses];
+                                    const groupIndex = updated.findIndex(g => g.id === group.id);
+                                    if (updated[groupIndex].children) {
+                                      const allExtracted = updated[groupIndex].children!.every(c => c.needExtraction);
+                                      updated[groupIndex].children!.forEach(c => c.needExtraction = !allExtracted);
+                                      setFormData({...formData, extractedClauses: updated});
+                                    }
+                                  }}
+                                  title="需要抽取"
+                                >
+                                  <Checkbox 
+                                    checked={group.children?.every(c => c.needExtraction) || false}
+                                    className="h-3 w-3"
+                                  />
+                                </Button>
+                                <Button
+                                  variant="ghost"
+                                  size="sm"
+                                  className="h-6 w-6 p-0"
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    const updated = [...formData.extractedClauses];
+                                    const groupIndex = updated.findIndex(g => g.id === group.id);
+                                    if (updated[groupIndex].children) {
+                                      const allSkipped = updated[groupIndex].children!.every(c => c.skipReview);
+                                      updated[groupIndex].children!.forEach(c => c.skipReview = !allSkipped);
+                                      setFormData({...formData, extractedClauses: updated});
+                                    }
+                                  }}
+                                  title="跳过审查"
+                                >
+                                  <Switch 
+                                    checked={group.children?.every(c => c.skipReview) || false}
+                                    className="h-3 w-5 scale-75"
+                                  />
+                                </Button>
+                              </div>
+                            </div>
+                          </button>
+                          
+                          {expandedGroups.includes(group.id) && group.children && (
+                            <div className="pl-6 space-y-1 animate-in slide-in-from-top-1 duration-150">
+                              {group.children.map((clause) => (
+                                <div
+                                  key={clause.id}
+                                  className="flex items-center justify-between p-2 hover:bg-gray-50 text-sm transition-colors"
+                                >
+                                  <span className={clause.needExtraction ? '' : 'text-gray-500'}>{clause.name}</span>
+                                  <Badge variant="outline" className="text-xs">
+                                    #{clause.order}
+                                  </Badge>
+                                </div>
+                              ))}
+                            </div>
+                          )}
+                        </div>
+                      ))}
+                    </div>
+                  </CardContent>
+                </Card>
+              </div>
+
+              {/* Right Content - Clause Table */}
+              <div className="col-span-8">
+                <Card>
+                  <CardHeader>
+                    <div className="flex items-center justify-between">
+                      <CardTitle className="text-base">条款列表</CardTitle>
+                      <div className="flex items-center space-x-2">
+                        <Button variant="outline" size="sm">
+                          <Eye className="h-4 w-4 mr-2" />
+                          列显隐
+                        </Button>
+                        <Button variant="outline" size="sm">批量操作</Button>
+                      </div>
+                    </div>
+                  </CardHeader>
+                  <CardContent className="p-0">
+                    <Table>
+                      <TableHeader>
+                        <TableRow>
+                          <TableHead className="w-16">需要抽取</TableHead>
+                          <TableHead className="w-16">跳过审查</TableHead>
+                          <TableHead>条款标题</TableHead>
+                          <TableHead>内容片段</TableHead>
+                          <TableHead className="w-16">排序</TableHead>
+                          <TableHead className="w-16">操作</TableHead>
+                        </TableRow>
+                      </TableHeader>
+                      <TableBody>
+                        {formData.extractedClauses.map((group) =>
+                          group.children?.map((clause, clauseIndex) => (
+                            <TableRow key={clause.id} className={!clause.needExtraction ? 'opacity-50' : ''}>
+                              <TableCell>
+                                <Checkbox
+                                  checked={clause.needExtraction}
+                                  onCheckedChange={(checked) => {
+                                    const updated = [...formData.extractedClauses];
+                                    const groupIndex = updated.findIndex(g => g.id === group.id);
+                                    if (updated[groupIndex].children) {
+                                      updated[groupIndex].children![clauseIndex].needExtraction = checked as boolean;
+                                      setFormData({...formData, extractedClauses: updated});
+                                    }
+                                  }}
+                                />
+                              </TableCell>
+                              <TableCell>
+                                <Switch
+                                  checked={clause.skipReview}
+                                  onCheckedChange={(checked) => {
+                                    const updated = [...formData.extractedClauses];
+                                    const groupIndex = updated.findIndex(g => g.id === group.id);
+                                    if (updated[groupIndex].children) {
+                                      updated[groupIndex].children![clauseIndex].skipReview = checked;
+                                      setFormData({...formData, extractedClauses: updated});
+                                    }
+                                  }}
+                                />
+                              </TableCell>
+                              <TableCell>
+                                <div>
+                                  <div className="font-medium">{clause.name}</div>
+                                  <div className="text-gray-500 text-sm">{clause.description}</div>
+                                </div>
+                              </TableCell>
+                              <TableCell>
+                                <div className="max-w-xs">
+                                  <p className="text-gray-600 text-sm line-clamp-3">{clause.content}</p>
+                                  <Button variant="link" size="sm" className="p-0 h-auto">
+                                    查看全文
+                                  </Button>
+                                </div>
+                              </TableCell>
+                              <TableCell>
+                                <Badge variant="outline">{clause.order}</Badge>
+                              </TableCell>
+                              <TableCell>
+                                <div className="flex space-x-1">
+                                  <Button variant="ghost" size="sm">
+                                    <Edit2 className="h-4 w-4" />
+                                  </Button>
+                                  <Button variant="ghost" size="sm">
+                                    <Trash2 className="h-4 w-4" />
+                                  </Button>
+                                </div>
+                              </TableCell>
+                            </TableRow>
+                          ))
+                        )}
+                      </TableBody>
+                    </Table>
+                  </CardContent>
+                </Card>
+              </div>
+            </div>
+
+            {extractionStatus === 'success' && (
+              <Card className="border-green-200 bg-green-50">
+                <CardContent className="p-4">
+                  <div className="flex items-center space-x-2">
+                    <CheckCircle className="h-5 w-5 text-green-600" />
+                    <span className="font-medium text-green-800">条款抽取完成</span>
+                  </div>
+                  <p className="text-green-700 mt-1 text-sm">
+                    共抽取 {formData.extractedClauses.flatMap(g => g.children || []).filter(c => c.needExtraction).length} 项条款，
+                    跳过审查 {formData.extractedClauses.flatMap(g => g.children || []).filter(c => c.skipReview).length} 项
+                  </p>
+                </CardContent>
+              </Card>
+            )}
+
+            {errors.clauses && (
+              <div className="p-3 bg-red-50 border border-red-200 rounded-lg">
+                <div className="flex items-center space-x-2">
+                  <AlertCircle className="h-4 w-4 text-red-600" />
+                  <p className="text-red-700 text-sm">{errors.clauses}</p>
+                </div>
+              </div>
+            )}
+          </div>
+        );
+
+      case 4:
+        return (
+          <div className="space-y-6">
+            <div className="flex items-center justify-between">
+              <div>
+                <h3 className="text-2xl font-medium mb-2">选择审查项目</h3>
+                <p className="text-gray-600 text-sm">选择需要执行的审查项目，与第3步"跳过审查"状态保持同步</p>
+              </div>
+              <Button 
+                variant="ghost" 
+                size="sm"
+                onClick={() => setShowSkip(!showSkip)}
+                className="text-blue-600"
+              >
+                跳过此步骤
+              </Button>
+            </div>
+
+            {showSkip && (
+              <Card className="border-yellow-200 bg-yellow-50">
+                <CardContent className="p-4">
+                  <div className="flex items-center space-x-2">
+                    <Info className="h-5 w-5 text-yellow-600" />
+                    <span className="font-medium text-yellow-800">跳过提示</span>
+                  </div>
+                  <p className="text-yellow-700 mt-1 text-sm">
+                    跳过此步骤将默认"审查全部条款"，系统会自动执行所有审查项目
+                  </p>
+                  <div className="mt-3 flex space-x-2">
+                    <Button size="sm" onClick={() => {
+                      setReviewMode('all');
+                      setFormData({...formData, selectedReviewItems: reviewItems.map(i => i.id)});
+                      setCurrentStep(5);
+                      setShowSkip(false);
+                    }}>
+                      确认跳过
+                    </Button>
+                    <Button variant="outline" size="sm" onClick={() => setShowSkip(false)}>
+                      继续配置
+                    </Button>
+                  </div>
+                </CardContent>
+              </Card>
+            )}
+
+            {/* Review Mode Selection */}
+            <Card>
+              <CardHeader>
+                <CardTitle className="text-base">审查模式</CardTitle>
+              </CardHeader>
+              <CardContent>
+                <RadioGroup 
+                  value={reviewMode} 
+                  onValueChange={(value: any) => {
+                    setReviewMode(value);
+                    if (value === 'all') {
+                      setFormData({...formData, selectedReviewItems: reviewItems.map(i => i.id)});
+                    } else if (value === 'partial') {
+                      setFormData({...formData, selectedReviewItems: ['risk_assessment', 'compliance_check', 'terms_analysis']});
+                    }
+                  }}
+                  className="space-y-3"
+                >
+                  <div className="flex items-center space-x-3 p-3 border rounded-lg hover:bg-gray-50 transition-colors">
+                    <RadioGroupItem value="all" id="all" />
+                    <Label htmlFor="all" className="flex-1 cursor-pointer">
+                      <div className="font-medium">全量审查</div>
+                      <div className="text-gray-500 text-sm">审查所有选中的条款项目，推荐用于重要合同</div>
+                    </Label>
+                    <Badge variant="outline" className="text-green-600">推荐</Badge>
+                  </div>
+                  
+                  <div className="flex items-center space-x-3 p-3 border rounded-lg hover:bg-gray-50 transition-colors">
+                    <RadioGroupItem value="partial" id="partial" />
+                    <Label htmlFor="partial" className="flex-1 cursor-pointer">
+                      <div className="font-medium">部分审查</div>
+                      <div className="text-gray-500 text-sm">仅审查核心风险项目，适合常规合同</div>
+                    </Label>
+                  </div>
+                  
+                  <div className="flex items-center space-x-3 p-3 border rounded-lg hover:bg-gray-50 transition-colors">
+                    <RadioGroupItem value="custom" id="custom" />
+                    <Label htmlFor="custom" className="flex-1 cursor-pointer">
+                      <div className="font-medium">个性化</div>
+                      <div className="text-gray-500 text-sm">自定义选择具体的审查项目</div>
+                    </Label>
+                  </div>
+                </RadioGroup>
+              </CardContent>
+            </Card>
+
+            {/* Review Items */}
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              {reviewItems.map(item => (
+                <Card key={item.id} className={`cursor-pointer transition-all duration-200 ${
+                  formData.selectedReviewItems.includes(item.id) 
+                    ? 'border-blue-500 shadow-md' 
+                    : 'hover:shadow-md'
+                } ${reviewMode !== 'custom' ? 'opacity-75 pointer-events-none' : ''}`}>
+                  <CardContent className="p-4">
+                    <div className="flex items-start space-x-3">
+                      <Checkbox 
+                        checked={formData.selectedReviewItems.includes(item.id)}
+                        onCheckedChange={(checked) => {
+                          if (reviewMode === 'custom') {
+                            if (checked) {
+                              setFormData({
+                                ...formData, 
+                                selectedReviewItems: [...formData.selectedReviewItems, item.id]
+                              });
+                            } else {
+                              setFormData({
+                                ...formData,
+                                selectedReviewItems: formData.selectedReviewItems.filter(id => id !== item.id)
+                              });
+                            }
+                          }
+                        }}
+                        disabled={reviewMode !== 'custom'}
+                      />
+                      <div className="flex-1">
+                        <h4 className="font-medium mb-1">{item.name}</h4>
+                        <p className="text-gray-600 text-sm">{item.description}</p>
+                      </div>
+                    </div>
+                  </CardContent>
+                </Card>
+              ))}
+            </div>
+
+            {/* Summary */}
+            <Card className="bg-blue-50 border-blue-200">
+              <CardContent className="p-4">
+                <div className="flex items-center justify-between">
+                  <div>
+                    <h4 className="font-medium text-blue-900">审查配置同步</h4>
+                    <p className="text-blue-700 text-sm">
+                      已选择 {formData.selectedReviewItems.length} 个审查项目，
+                      将审查 {formData.extractedClauses.flatMap(g => g.children || []).filter(c => c.needExtraction && !c.skipReview).length} 个条款
+                    </p>
+                  </div>
+                  <Info className="h-5 w-5 text-blue-600" />
+                </div>
+              </CardContent>
+            </Card>
+
+            {/* Quick Actions */}
+            {reviewMode === 'custom' && (
+              <div className="flex items-center justify-between bg-gray-50 p-4 rounded-lg">
+                <div>
+                  <h4 className="font-medium">快速操作</h4>
+                  <p className="text-gray-600 text-sm">一键选择常用组合</p>
+                </div>
+                <div className="space-x-2">
+                  <Button 
+                    variant="outline" 
+                    size="sm"
+                    onClick={() => setFormData({...formData, selectedReviewItems: reviewItems.map(i => i.id)})}
+                  >
+                    全选
+                  </Button>
+                  <Button 
+                    variant="outline" 
+                    size="sm"
+                    onClick={() => setFormData({...formData, selectedReviewItems: []})}
+                  >
+                    清空
+                  </Button>
+                  <Button 
+                    variant="outline" 
+                    size="sm"
+                    onClick={() => setFormData({...formData, selectedReviewItems: ['risk_assessment', 'compliance_check', 'terms_analysis']})}
+                  >
+                    标准审查
+                  </Button>
+                </div>
+              </div>
+            )}
+
+            {errors.reviewItems && (
+              <div className="p-3 bg-red-50 border border-red-200 rounded-lg">
+                <div className="flex items-center space-x-2">
+                  <AlertCircle className="h-4 w-4 text-red-600" />
+                  <p className="text-red-700 text-sm">{errors.reviewItems}</p>
+                </div>
+              </div>
+            )}
+          </div>
+        );
+
+      case 5:
+        return (
+          <div className="space-y-6">
+            <div>
+              <h3 className="text-2xl font-medium mb-2">规则与提示词配置</h3>
+              <p className="text-gray-600 text-sm">配置审查使用的规则引擎和AI提示词，这些设置会影响审查的准确性和深度</p>
+            </div>
+
+            {/* Rules Section */}
+            <Card>
+              <CardHeader>
+                <CardTitle className="text-base">审查规则清单</CardTitle>
+              </CardHeader>
+              <CardContent>
+                <div className="space-y-4">
+                  {rules.map(rule => (
+                    <div key={rule.id} className="flex items-center justify-between p-4 border rounded-lg hover:bg-gray-50 transition-colors">
+                      <div className="flex items-center space-x-3">
+                        <Switch 
+                          checked={formData.enabledRules.includes(rule.id)}
+                          onCheckedChange={(checked) => {
+                            if (checked) {
+                              setFormData({
+                                ...formData,
+                                enabledRules: [...formData.enabledRules, rule.id]
+                              });
+                            } else {
+                              setFormData({
+                                ...formData,
+                                enabledRules: formData.enabledRules.filter(id => id !== rule.id)
+                              });
+                            }
+                          }}
+                        />
+                        <div className="flex-1">
+                          <div className="flex items-center space-x-2">
+                            <h5 className="font-medium">{rule.name}</h5>
+                            <Badge variant="outline" className="text-xs">系统</Badge>
+                            <div className="flex space-x-1">
+                              {rule.applicableKinds.map(kind => (
+                                <Badge key={kind} variant="secondary" className="text-xs">{kind}</Badge>
+                              ))}
+                            </div>
+                          </div>
+                          <p className="text-gray-600 mt-1 text-sm">{rule.description}</p>
+                        </div>
+                      </div>
+                      <Button variant="ghost" size="sm">
+                        查看说明
+                      </Button>
+                    </div>
+                  ))}
+                </div>
+                
+                <div className="mt-4 p-3 bg-blue-50 rounded-lg">
+                  <p className="text-blue-700 text-sm">
+                    <strong>注意：</strong> MVP版本仅支持系统内置规则，自定义规则功能将在后续版本中提供。
+                  </p>
+                </div>
+              </CardContent>
+            </Card>
+
+            {/* Prompt Templates Section */}
+            <Card>
+              <CardHeader>
+                <CardTitle className="text-base">AI提示词模板</CardTitle>
+              </CardHeader>
+              <CardContent>
+                <div className="space-y-4">
+                  <RadioGroup 
+                    value={formData.promptGroup} 
+                    onValueChange={(value) => setFormData({...formData, promptGroup: value})}
+                  >
+                    <div className="flex items-center space-x-3 p-3 border rounded-lg hover:bg-gray-50 transition-colors">
+                      <RadioGroupItem value="standard" id="standard" />
+                      <Label htmlFor="standard" className="flex-1 cursor-pointer">
+                        <div className="font-medium">标准模板</div>
+                        <div className="text-gray-500 text-sm">适用于大多数商业合同的通用审查模板</div>
+                      </Label>
+                      <Badge variant="outline" className="text-green-600">推荐</Badge>
+                    </div>
+                    
+                    <div className="flex items-center space-x-3 p-3 border rounded-lg hover:bg-gray-50 transition-colors">
+                      <RadioGroupItem value="strict" id="strict" />
+                      <Label htmlFor="strict" className="flex-1 cursor-pointer">
+                        <div className="font-medium">严格模板</div>
+                        <div className="text-gray-500 text-sm">更严格的风险识别标准，适用于高风险合同</div>
+                      </Label>
+                    </div>
+                    
+                    <div className="flex items-center space-x-3 p-3 border rounded-lg hover:bg-gray-50 transition-colors">
+                      <RadioGroupItem value="efficient" id="efficient" />
+                      <Label htmlFor="efficient" className="flex-1 cursor-pointer">
+                        <div className="font-medium">效率模板</div>
+                        <div className="text-gray-500 text-sm">快速审查模式，关注关键风险点</div>
+                      </Label>
+                    </div>
+                  </RadioGroup>
+                </div>
+
+                {/* Template Preview */}
+                <div className="mt-6">
+                  <h5 className="font-medium mb-3">模板变量预览（只读）</h5>
+                  <div className="bg-gray-50 p-4 rounded-lg text-sm">
+                    <div className="space-y-2">
+                      <div><strong>合同类型:</strong> {contractTypes.find(t => t.id === formData.contractType)?.name || '未选择'}</div>
+                      <div><strong>行业领域:</strong> {industries.find(i => i.id === formData.industry)?.name || '通用行业'}</div>
+                      <div><strong>币种:</strong> {currencies.find(c => c.id === formData.currency)?.name || '人民币'}</div>
+                      <div><strong>启用规则数:</strong> {formData.enabledRules.length} 条</div>
+                    </div>
+                    <div className="mt-3 pt-3 border-t border-gray-300">
+                      <p className="text-gray-600 italic">
+                        "作为专业的合同审查专家，请根据{formData.promptGroup === 'standard' ? '标准' : formData.promptGroup === 'strict' ? '严格' : '效率'}审查标准，
+                        分析以上{contractTypes.find(t => t.id === formData.contractType)?.name || '合同'}条款..."
+                      </p>
+                    </div>
+                  </div>
+                </div>
+              </CardContent>
+            </Card>
+
+            {/* Terminology Base Section */}
+            <Card>
+              <CardHeader>
+                <CardTitle className="text-base">术语知识库</CardTitle>
+              </CardHeader>
+              <CardContent>
+                <div className="flex items-center justify-between p-4 border rounded-lg">
+                  <div className="flex-1">
+                    <h5 className="font-medium">启用术语库检索</h5>
+                    <p className="text-gray-600 mt-1 text-sm">使用内置法律术语和判例库进行辅助分析，提高审查准确性</p>
+                    <div className="mt-2 text-sm text-gray-500">
+                      包含：法律条文库、行业术语库、判例参考库
+                    </div>
+                  </div>
+                  <Switch 
+                    checked={formData.glossaryEnabled}
+                    onCheckedChange={(checked) => setFormData({...formData, glossaryEnabled: checked})}
+                  />
+                </div>
+              </CardContent>
+            </Card>
+
+            {/* Configuration Summary */}
+            <Card className="bg-green-50 border-green-200">
+              <CardContent className="p-4">
+                <div className="flex items-center space-x-2">
+                  <CheckCircle className="h-5 w-5 text-green-600" />
+                  <span className="font-medium text-green-800">配置预检通过</span>
+                </div>
+                <div className="mt-2 text-green-700 grid grid-cols-2 gap-4 text-sm">
+                  <div>启用规则: {formData.enabledRules.length} 条</div>
+                  <div>提示词模板: {formData.promptGroup === 'standard' ? '标准模板' : formData.promptGroup === 'strict' ? '严格模板' : '效率模板'}</div>
+                  <div>术语库: {formData.glossaryEnabled ? '已启用' : '已禁用'}</div>
+                  <div>预计耗时: 10-15分钟</div>
+                </div>
+              </CardContent>
+            </Card>
+
+            {(errors.rules || errors.promptGroup) && (
+              <div className="p-3 bg-red-50 border border-red-200 rounded-lg">
+                <div className="space-y-1">
+                  {errors.rules && (
+                    <div className="flex items-center space-x-2">
+                      <AlertCircle className="h-4 w-4 text-red-600" />
+                      <p className="text-red-700 text-sm">{errors.rules}</p>
+                    </div>
+                  )}
+                  {errors.promptGroup && (
+                    <div className="flex items-center space-x-2">
+                      <AlertCircle className="h-4 w-4 text-red-600" />
+                      <p className="text-red-700 text-sm">{errors.promptGroup}</p>
+                    </div>
+                  )}
+                </div>
+              </div>
+            )}
+          </div>
+        );
+
+      case 6:
+        return (
+          <div className="space-y-6">
+            <div>
+              <h3 className="text-2xl font-medium mb-2">确认并创建任务</h3>
+              <p className="text-gray-600 text-sm">请确认配置信息无误后创建审查任务</p>
+            </div>
+
+            {/* Contract Overview */}
+            <Card>
+              <CardHeader>
+                <CardTitle className="text-base">合同信息概览</CardTitle>
+              </CardHeader>
+              <CardContent className="space-y-3">
+                <div className="grid grid-cols-2 gap-4 text-sm">
+                  <div>
+                    <span className="text-gray-600">合同标题：</span>
+                    <span className="font-medium">{formData.title || '未填写'}</span>
+                  </div>
+                  <div>
+                    <span className="text-gray-600">合同类型：</span>
+                    <span className="font-medium">
+                      {contractTypes.find(t => t.id === formData.contractType)?.name || '未选择'}
+                    </span>
+                  </div>
+                  <div>
+                    <span className="text-gray-600">所属行业：</span>
+                    <span className="font-medium">
+                      {industries.find(i => i.id === formData.industry)?.name || '通用行业'}
+                    </span>
+                  </div>
+                  <div>
+                    <span className="text-gray-600">合同币种：</span>
+                    <span className="font-medium">
+                      {currencies.find(c => c.id === formData.currency)?.name || '人民币'}
+                    </span>
+                  </div>
+                </div>
+                <Separator />
+                <div className="flex space-x-1">
+                  {formData.businessTags.map(tag => (
+                    <Badge key={tag} variant="secondary">{tag}</Badge>
+                  ))}
+                  {formData.businessTags.length === 0 && (
+                    <span className="text-gray-500 text-sm">暂无业务标签</span>
+                  )}
+                </div>
+              </CardContent>
+            </Card>
+
+            {/* Review Configuration Summary */}
+            <Card>
+              <CardHeader>
+                <CardTitle className="text-base">审查配置汇总</CardTitle>
+              </CardHeader>
+              <CardContent className="space-y-4">
+                <div className="grid grid-cols-3 gap-4 text-center">
+                  <div className="p-3 bg-blue-50 rounded-lg">
+                    <div className="text-xl font-medium text-blue-900">
+                      {formData.extractedClauses.flatMap(g => g.children || []).length}
+                    </div>
+                    <div className="text-blue-700 text-sm">条款总数</div>
+                  </div>
+                  <div className="p-3 bg-green-50 rounded-lg">
+                    <div className="text-xl font-medium text-green-900">
+                      {formData.extractedClauses.flatMap(g => g.children || []).filter(c => c.needExtraction && !c.skipReview).length}
+                    </div>
+                    <div className="text-green-700 text-sm">选择审查</div>
+                  </div>
+                  <div className="p-3 bg-gray-50 rounded-lg">
+                    <div className="text-xl font-medium text-gray-900">
+                      {formData.extractedClauses.flatMap(g => g.children || []).filter(c => c.skipReview).length}
+                    </div>
+                    <div className="text-gray-700 text-sm">跳过数量</div>
+                  </div>
+                </div>
+
+                <Separator />
+
+                <div className="grid grid-cols-2 gap-4 text-sm">
+                  <div>
+                    <span className="text-gray-600">启用规则：</span>
+                    <span className="font-medium">{formData.enabledRules.length} 条</span>
+                  </div>
+                  <div>
+                    <span className="text-gray-600">提示词组：</span>
+                    <span className="font-medium">
+                      {formData.promptGroup === 'standard' ? '标准模板' : 
+                       formData.promptGroup === 'strict' ? '严格模板' : '效率模板'}
+                    </span>
+                  </div>
+                  <div>
+                    <span className="text-gray-600">术语库：</span>
+                    <span className="font-medium">{formData.glossaryEnabled ? '已启用' : '已禁用'}</span>
+                  </div>
+                  <div>
+                    <span className="text-gray-600">审查项目：</span>
+                    <span className="font-medium">{formData.selectedReviewItems.length} 项</span>
+                  </div>
+                </div>
+              </CardContent>
+            </Card>
+
+            {/* Execution Strategy */}
+            <Card>
+              <CardHeader>
+                <CardTitle className="text-base">执行策略（只读）</CardTitle>
+              </CardHeader>
+              <CardContent>
+                <div className="bg-gray-50 p-4 rounded-lg space-y-2 text-sm">
+                  <div className="flex justify-between">
+                    <span className="text-gray-600">并发执行数：</span>
+                    <span className="font-medium">{formData.executionStrategy.concurrency} 个</span>
+                  </div>
+                  <div className="flex justify-between">
+                    <span className="text-gray-600">失败项自动重试：</span>
+                    <span className="font-medium">{formData.executionStrategy.autoRetry} 次</span>
+                  </div>
+                  <div className="text-gray-500 text-xs pt-2 border-t border-gray-300">
+                    默认策略，用于平衡执行效率和系统稳定性
+                  </div>
+                </div>
+              </CardContent>
+            </Card>
+
+            {/* Final Warning */}
+            <Card className="border-yellow-200 bg-yellow-50">
+              <CardContent className="p-4">
+                <div className="flex items-center space-x-2">
+                  <AlertTriangle className="h-5 w-5 text-yellow-600" />
+                  <span className="font-medium text-yellow-800">创建提醒</span>
+                </div>
+                <p className="text-yellow-700 mt-1 text-sm">
+                  创建任务后将立即开始执行，预计耗时 10-15 分钟。执行过程中可以查看进度，但无法修改配置。
+                </p>
+              </CardContent>
+            </Card>
+          </div>
+        );
+
+      default:
+        return null;
+    }
+  };
+
+  return (
+    <div className="min-h-screen bg-gray-50">
+      {/* Fixed Header */}
+      <div className="bg-white border-b border-gray-200 sticky top-0 z-10">
+        <div className="max-w-6xl mx-auto px-6 py-4">
+          <div className="flex items-center justify-between">
+            <div>
+              <h1 className="text-2xl font-medium">创建合同审查任务</h1>
+              <p className="text-gray-600 text-sm mt-1">
+                步骤 {currentStep} / {totalSteps}: {stepTitles[currentStep - 1]}
+              </p>
+            </div>
+            <div className="flex items-center space-x-2">
+              <Button 
+                variant="outline" 
+                size="sm" 
+                onClick={async () => {
+                  setIsDraft(true);
+                  toast.success('草稿已保存');
+                  setTimeout(() => setIsDraft(false), 1000);
+                }}
+                disabled={isSubmitting}
+              >
+                <Save className="h-4 w-4 mr-2" />
+                {isDraft ? '保存中...' : '保存草稿'}
+              </Button>
+              <Button variant="ghost" size="sm" onClick={() => navigate('/')}>
+                <X className="h-4 w-4 mr-2" />
+                退出
+              </Button>
+            </div>
+          </div>
+
+          {/* Steps Indicator */}
+          <div className="mt-4">
+            <div className="flex items-center justify-between">
+              {stepTitles.map((title, index) => (
+                <div key={index} className="flex items-center">
+                  <button
+                    onClick={() => handleStepClick(index + 1)}
+                    className={`flex items-center justify-center w-8 h-8 rounded-full border-2 transition-all duration-200 cursor-pointer ${
+                      index + 1 === currentStep
+                        ? 'bg-blue-600 border-blue-600 text-white hover:bg-blue-700'
+                        : index + 1 < currentStep 
+                        ? 'bg-blue-600 border-blue-600 text-white hover:bg-blue-700' 
+                        : 'border-blue-300 text-blue-600 hover:bg-blue-50 hover:border-blue-400'
+                    }`}
+                  >
+                    {index + 1 < currentStep ? (
+                      <CheckCircle className="h-4 w-4" />
+                    ) : (
+                      <span className="text-sm">{index + 1}</span>
+                    )}
+                  </button>
+                  {index < stepTitles.length - 1 && (
+                    <div className={`w-12 h-0.5 mx-2 transition-colors duration-300 ${
+                      index + 1 < currentStep ? 'bg-blue-600' : 'bg-gray-300'
+                    }`} />
+                  )}
+                </div>
+              ))}
+            </div>
+            
+            {/* Progress Bar */}
+            <div className="mt-3">
+              <div className="flex justify-between text-sm text-gray-600 mb-1">
+                <span>进度</span>
+                <span>{Math.round(progress)}%</span>
+              </div>
+              <Progress value={progress} className="w-full h-2" />
+            </div>
+          </div>
+        </div>
+      </div>
+
+      {/* Content Area */}
+      <div className="max-w-6xl mx-auto p-6">
+        <Card className="animate-in fade-in duration-200">
+          <CardContent className="p-6">
+            {renderStepContent()}
+          </CardContent>
+        </Card>
+      </div>
+
+      {/* Fixed Bottom Actions */}
+      <div className="bg-white border-t border-gray-200 sticky bottom-0 z-10">
+        <div className="max-w-6xl mx-auto px-6 py-4">
+          <div className="flex items-center justify-between">
+            <Button 
+              variant="outline" 
+              onClick={handlePrevious}
+              disabled={currentStep === 1 || isSubmitting}
+            >
+              <ChevronLeft className="h-4 w-4 mr-2" />
+              上一步
+            </Button>
+
+            <div className="flex items-center space-x-2">
+              <Button 
+                variant="ghost"
+                onClick={async () => {
+                  setIsDraft(true);
+                  toast.success('草稿已保存');
+                  setTimeout(() => setIsDraft(false), 1000);
+                }}
+                disabled={isSubmitting}
+              >
+                仅保存草稿
+              </Button>
+              
+              {currentStep < totalSteps ? (
+                <Button 
+                  onClick={handleNext}
+                  disabled={!canProceed() || isSubmitting}
+                  className={`transition-all duration-200 ${
+                    !canProceed() ? 'animate-pulse' : ''
+                  }`}
+                >
+                  下一步
+                  <ChevronRight className="h-4 w-4 ml-2" />
+                </Button>
+              ) : (
+                <Button 
+                  onClick={handleSubmit} 
+                  disabled={!canProceed() || isSubmitting}
+                  className="bg-blue-600 hover:bg-blue-700"
+                >
+                  {isSubmitting ? (
+                    <>
+                      <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-white mr-2"></div>
+                      创建中...
+                    </>
+                  ) : (
+                    <>
+                      <Play className="h-4 w-4 mr-2" />
+                      创建任务
+                    </>
+                  )}
+                </Button>
+              )}
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}

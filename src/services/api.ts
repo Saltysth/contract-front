@@ -1,0 +1,920 @@
+/**
+ * API 服务层 - 智能合同审查平台
+ * 
+ * 本文件包含所有与后端交互的API函数
+ * 
+ * 注意：
+ * - 配置管理相关API（审查规则、提示词规则、知识库）已集成真实后端，不再使用模拟数据
+ * - 其他模块（合同、任务、报告等）当前仍使用模拟数据，便于前端开发和演示
+ * - 实际项目中需要将所有模拟数据替换为真实的API调用
+ */
+
+import { API_CONFIG, getApiUrl } from '../config';
+import http from '../utils/http';
+
+// ==================== 类型定义 ====================
+
+export interface Contract {
+  id: string;
+  name: string;
+  type: string;
+  status: 'draft' | 'uploaded' | 'processing' | 'completed' | 'failed';
+  uploadedAt: string;
+  fileSize?: number;
+  fileName?: string;
+}
+
+export interface Task {
+  id: string;
+  contractId: string;
+  contractTitle: string;
+  type: string;
+  status: 'pending' | 'processing' | 'completed' | 'failed' | 'retrying';
+  progress: number;
+  createdAt: string;
+  completedAt?: string;
+  riskLevel?: 'high' | 'medium' | 'low';
+  clauseCount?: number;
+  riskCount?: number;
+}
+
+export interface TaskDetail extends Task {
+  clauses: ReviewClause[];
+  statistics: {
+    total: number;
+    completed: number;
+    high: number;
+    medium: number;
+    low: number;
+    noIssue: number;
+  };
+}
+
+export interface ReviewClause {
+  id: string;
+  title: string;
+  content: string;
+  riskLevel: 'high' | 'medium' | 'low' | 'none';
+  status: 'pending' | 'processing' | 'completed' | 'failed';
+  findings: string[];
+  recommendations: string[];
+  aiAnalysis?: string;
+}
+
+export interface ReportData {
+  id: string;
+  taskId: string;
+  contractTitle: string;
+  riskLevel: 'high' | 'medium' | 'low';
+  summary: string;
+  createdAt: string;
+  statistics: {
+    totalClauses: number;
+    reviewed: number;
+    high: number;
+    medium: number;
+    low: number;
+    noIssue: number;
+    keyFindings: string[];
+    recommendations: string[];
+  };
+  sections: ReportSection[];
+}
+
+export interface ReportSection {
+  id: string;
+  title: string;
+  kind: string;
+  riskLevel: 'high' | 'medium' | 'low';
+  summary: string;
+  findings: Finding[];
+  recommendations: string[];
+}
+
+export interface Finding {
+  type: 'risk' | 'warning' | 'info' | 'suggestion';
+  description: string;
+  severity: 'high' | 'medium' | 'low';
+  evidence: string[];
+}
+
+export interface ArticleComparison {
+  title: string;
+  contractId: string;
+  lastModified: string;
+  paragraphs: ArticleParagraph[];
+}
+
+export interface ArticleParagraph {
+  id: string;
+  title: string;
+  originalContent: string;
+  modifiedContent: string;
+  hasChanges: boolean;
+  changeType: 'modification' | 'none';
+  changes: Change[];
+  riskPoints: RiskPoint[];
+}
+
+export interface Change {
+  type: 'add' | 'delete' | 'replace';
+  text?: string;
+  old?: string;
+  new?: string;
+  position: number;
+}
+
+export interface RiskPoint {
+  id: string;
+  type: 'high' | 'medium' | 'low';
+  description: string;
+  position: number;
+}
+
+export interface DashboardStats {
+  totalContracts: number;
+  completedTasks: number;
+  pendingTasks: number;
+  highRiskContracts: number;
+  recentTasks: Task[];
+  riskDistribution: {
+    high: number;
+    medium: number;
+    low: number;
+  };
+}
+
+// ==================== 合同管理相关API ====================
+
+/**
+ * 上传合同文件
+ * @param file 合同文件
+ * @param metadata 合同元数据
+ * @returns Promise<Contract> 上传后的合同信息
+ */
+export async function uploadContract(file: File, metadata: { name: string; type: string }): Promise<Contract> {
+  // TODO: 实际实现需要调用真实的文件上传API
+  // const formData = new FormData();
+  // formData.append('file', file);
+  // formData.append('metadata', JSON.stringify(metadata));
+  // const response = await fetch('/api/contracts/upload', {
+  //   method: 'POST',
+  //   body: formData,
+  // });
+  // return response.json();
+
+  console.log('API调用: 上传合同文件', { fileName: file.name, metadata });
+  
+  // 模拟上传延迟
+  await new Promise(resolve => setTimeout(resolve, 2000));
+  
+  return {
+    id: `contract-${Date.now()}`,
+    name: metadata.name,
+    type: metadata.type,
+    status: 'uploaded',
+    uploadedAt: new Date().toISOString(),
+    fileSize: file.size,
+    fileName: file.name,
+  };
+}
+
+/**
+ * 获取合同列表
+ * @param params 查询参数
+ * @returns Promise<Contract[]> 合同列表
+ */
+export async function getContracts(params?: { 
+  page?: number; 
+  limit?: number; 
+  status?: string; 
+  type?: string;
+}): Promise<Contract[]> {
+  // TODO: 实际实现
+  // const query = new URLSearchParams(params as any).toString();
+  // const response = await fetch(`/api/contracts?${query}`);
+  // return response.json();
+
+  console.log('API调用: 获取合同列表', params);
+  
+  await new Promise(resolve => setTimeout(resolve, 500));
+  
+  return [
+    {
+      id: 'contract-001',
+      name: '软件采购合同-A公司',
+      type: 'purchase',
+      status: 'completed',
+      uploadedAt: '2025-09-10T10:00:00Z',
+      fileSize: 1024000,
+      fileName: 'contract-a.pdf',
+    },
+    {
+      id: 'contract-002',
+      name: '服务协议-B公司',
+      type: 'service',
+      status: 'processing',
+      uploadedAt: '2025-09-11T09:00:00Z',
+      fileSize: 2048000,
+      fileName: 'service-agreement-b.pdf',
+    },
+  ];
+}
+
+/**
+ * 获取单个合同详情
+ * @param contractId 合同ID
+ * @returns Promise<Contract> 合同详情
+ */
+export async function getContract(contractId: string): Promise<Contract> {
+  // TODO: 实际实现
+  // const response = await fetch(`/api/contracts/${contractId}`);
+  // return response.json();
+
+  console.log('API调用: 获取合同详情', { contractId });
+  
+  await new Promise(resolve => setTimeout(resolve, 300));
+  
+  return {
+    id: contractId,
+    name: '软件采购合同-A公司',
+    type: 'purchase',
+    status: 'completed',
+    uploadedAt: '2025-09-10T10:00:00Z',
+    fileSize: 1024000,
+    fileName: 'contract-a.pdf',
+  };
+}
+
+// ==================== 任务管理相关API ====================
+
+/**
+ * 创建审查任务
+ * @param contractId 合同ID
+ * @param config 审查配置
+ * @returns Promise<Task> 创建的任务
+ */
+export async function createReviewTask(contractId: string, config: {
+  reviewItems: string[];
+  rules: Record<string, any>;
+}): Promise<Task> {
+  // TODO: 实际实现
+  // const response = await fetch('/api/tasks', {
+  //   method: 'POST',
+  //   headers: { 'Content-Type': 'application/json' },
+  //   body: JSON.stringify({ contractId, config }),
+  // });
+  // return response.json();
+
+  console.log('API调用: 创建审查任务', { contractId, config });
+  
+  await new Promise(resolve => setTimeout(resolve, 1000));
+  
+  return {
+    id: `task-${Date.now()}`,
+    contractId,
+    contractTitle: '软件采购合同-A公司',
+    type: 'review',
+    status: 'pending',
+    progress: 0,
+    createdAt: new Date().toISOString(),
+    riskLevel: 'medium',
+    clauseCount: 24,
+    riskCount: 7,
+  };
+}
+
+/**
+ * 获取任务列表
+ * @param params 查询参数
+ * @returns Promise<Task[]> 任务列表
+ */
+export async function getTasks(params?: {
+  page?: number;
+  limit?: number;
+  status?: string;
+  contractId?: string;
+}): Promise<Task[]> {
+  // TODO: 实际实现
+  // const query = new URLSearchParams(params as any).toString();
+  // const response = await fetch(`/api/tasks?${query}`);
+  // return response.json();
+
+  console.log('API调用: 获取任务列表', params);
+  
+  await new Promise(resolve => setTimeout(resolve, 500));
+  
+  return [
+    {
+      id: 'task-001',
+      contractId: 'contract-001',
+      contractTitle: '软件采购合同-A公司',
+      type: 'review',
+      status: 'completed',
+      progress: 100,
+      createdAt: '2025-09-10T11:00:00Z',
+      completedAt: '2025-09-10T11:30:00Z',
+      riskLevel: 'medium',
+      clauseCount: 24,
+      riskCount: 7,
+    },
+    {
+      id: 'task-002',
+      contractId: 'contract-002',
+      contractTitle: '服务协议-B公司',
+      type: 'review',
+      status: 'processing',
+      progress: 65,
+      createdAt: '2025-09-11T09:15:00Z',
+      riskLevel: 'high',
+      clauseCount: 18,
+      riskCount: 12,
+    },
+  ];
+}
+
+/**
+ * 获取任务详情
+ * @param taskId 任务ID
+ * @returns Promise<TaskDetail> 任务详情
+ */
+export async function getTaskDetail(taskId: string): Promise<TaskDetail> {
+  // TODO: 实际实现
+  // const response = await fetch(`/api/tasks/${taskId}`);
+  // return response.json();
+
+  console.log('API调用: 获取任务详情', { taskId });
+  
+  await new Promise(resolve => setTimeout(resolve, 500));
+  
+  return {
+    id: taskId,
+    contractId: 'contract-001',
+    contractTitle: '软件采购合同-A公司',
+    type: 'review',
+    status: 'completed',
+    progress: 100,
+    createdAt: '2025-09-10T11:00:00Z',
+    completedAt: '2025-09-10T11:30:00Z',
+    riskLevel: 'medium',
+    clauseCount: 24,
+    riskCount: 7,
+    clauses: [
+      {
+        id: 'clause-001',
+        title: '付款条款',
+        content: '乙方应在收到甲方书面确认后30天内完成付款...',
+        riskLevel: 'high',
+        status: 'completed',
+        findings: ['付款期限过长，存在现金流风险'],
+        recommendations: ['建议将付款期限缩短至15天'],
+        aiAnalysis: 'AI分析显示该条款存在高风险...',
+      },
+      {
+        id: 'clause-002',
+        title: '交付条款',
+        content: '甲方应在合同生效后60天内完成软件交付...',
+        riskLevel: 'low',
+        status: 'completed',
+        findings: ['交付时间合理'],
+        recommendations: ['建议增加阶段性交付节点'],
+      },
+    ],
+    statistics: {
+      total: 24,
+      completed: 24,
+      high: 2,
+      medium: 5,
+      low: 8,
+      noIssue: 9,
+    },
+  };
+}
+
+/**
+ * 重试失败的条款
+ * @param taskId 任务ID
+ * @param clauseIds 条款ID列表
+ * @returns Promise<boolean> 重试结果
+ */
+export async function retryFailedClauses(taskId: string, clauseIds: string[]): Promise<boolean> {
+  // TODO: 实际实现
+  // const response = await fetch(`/api/tasks/${taskId}/retry`, {
+  //   method: 'POST',
+  //   headers: { 'Content-Type': 'application/json' },
+  //   body: JSON.stringify({ clauseIds }),
+  // });
+  // return response.ok;
+
+  console.log('API调用: 重试失败的条款', { taskId, clauseIds });
+  
+  await new Promise(resolve => setTimeout(resolve, 1000));
+  
+  return true;
+}
+
+// ==================== 报告相关API ====================
+
+/**
+ * 获取审查报告
+ * @param taskId 任务ID
+ * @returns Promise<ReportData> 报告数据
+ */
+export async function getReport(taskId: string): Promise<ReportData> {
+  // TODO: 实际实现
+  // const response = await fetch(`/api/reports/${taskId}`);
+  // return response.json();
+
+  console.log('API调用: 获取审查报告', { taskId });
+  
+  await new Promise(resolve => setTimeout(resolve, 500));
+  
+  return {
+    id: 'report-001',
+    taskId: taskId,
+    contractTitle: '软件采购合同-A公司',
+    riskLevel: 'medium',
+    summary: '合同整体风险水平为中等，主要问题集中在付款条款和责任限制方面。',
+    createdAt: '2025-09-11T11:15:00Z',
+    statistics: {
+      totalClauses: 24,
+      reviewed: 24,
+      high: 2,
+      medium: 5,
+      low: 8,
+      noIssue: 9,
+      keyFindings: [
+        '付款期限超过90天存在现金流风险',
+        '责任上限条款缺失',
+        '终止通知期符合行业标准'
+      ],
+      recommendations: [
+        '建议将付款期限调整为60天以内',
+        '增加责任上限条款保护',
+        '完善知识产权归属约定'
+      ]
+    },
+    sections: [
+      {
+        id: 'payment',
+        title: '付款条款审查',
+        kind: 'payment',
+        riskLevel: 'high',
+        summary: '付款条款存在较高风险，主要体现在付款期限过长和违约金条款缺失。',
+        findings: [
+          {
+            type: 'risk',
+            description: '付款期限超过90天，可能影响现金流',
+            severity: 'high',
+            evidence: ['rule-payment-001', 'cashflow-analysis'],
+          }
+        ],
+        recommendations: [
+          '建议将付款期限调整为60天以内',
+          '增加逾期付款违约金条款',
+        ]
+      }
+    ]
+  };
+}
+
+/**
+ * 导出报告
+ * @param taskId 任务ID
+ * @param format 导出格式
+ * @returns Promise<Blob> 导出的文件
+ */
+export async function exportReport(taskId: string, format: 'pdf' | 'docx'): Promise<Blob> {
+  // TODO: 实际实现
+  // const response = await fetch(`/api/reports/${taskId}/export?format=${format}`, {
+  //   method: 'POST',
+  // });
+  // return response.blob();
+
+  console.log('API调用: 导出报告', { taskId, format });
+  
+  await new Promise(resolve => setTimeout(resolve, 3000));
+  
+  // 模拟返回文件blob
+  return new Blob(['模拟报告内容'], { type: format === 'pdf' ? 'application/pdf' : 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' });
+}
+
+// ==================== 文章对比相关API ====================
+
+/**
+ * 获取文章对比数据
+ * @param taskId 任务ID
+ * @returns Promise<ArticleComparison> 文章对比数据
+ */
+export async function getArticleComparison(taskId: string): Promise<ArticleComparison> {
+  // TODO: 实际实现
+  // const response = await fetch(`/api/comparison/${taskId}`);
+  // return response.json();
+
+  console.log('API调用: 获取文章对比数据', { taskId });
+  
+  await new Promise(resolve => setTimeout(resolve, 500));
+  
+  return {
+    title: "智能合同审查平台技术方案",
+    contractId: taskId,
+    lastModified: "2025-09-15T10:30:00Z",
+    paragraphs: [
+      {
+        id: "para-1",
+        title: "平台概述",
+        originalContent: "智能合同审查平台是一个基于人工智能技术的企业级应用系统...",
+        modifiedContent: "智能合同审查平台是一个基于人工智能和机器学习技术的企业级应用系统...",
+        hasChanges: true,
+        changeType: "modification",
+        changes: [
+          { type: "add", text: "和机器学习技术", position: 19 }
+        ],
+        riskPoints: [
+          { id: "risk-1-1", type: "medium", description: "技术栈描述需要更具体", position: 95 }
+        ]
+      }
+    ]
+  };
+}
+
+/**
+ * 导出文章对比
+ * @param taskId 任务ID
+ * @param format 导出格式
+ * @returns Promise<Blob> 导出的文件
+ */
+export async function exportComparison(taskId: string, format: 'pdf' | 'docx'): Promise<Blob> {
+  // TODO: 实际实现
+  // const response = await fetch(`/api/comparison/${taskId}/export?format=${format}`, {
+  //   method: 'POST',
+  // });
+  // return response.blob();
+
+  console.log('API调用: 导出文章对比', { taskId, format });
+  
+  await new Promise(resolve => setTimeout(resolve, 2000));
+  
+  return new Blob(['模拟对比文档内容'], { type: format === 'pdf' ? 'application/pdf' : 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' });
+}
+
+// ==================== AI对话相关API ====================
+
+/**
+ * 发送AI对话消息
+ * @param taskId 任务ID
+ * @param message 用户消息
+ * @param context 上下文信息
+ * @returns Promise<string> AI回复
+ */
+export async function sendChatMessage(taskId: string, message: string, context?: {
+  reportId?: string;
+  sectionId?: string;
+}): Promise<string> {
+  // TODO: 实际实现
+  // const response = await fetch('/api/chat', {
+  //   method: 'POST',
+  //   headers: { 'Content-Type': 'application/json' },
+  //   body: JSON.stringify({ taskId, message, context }),
+  // });
+  // const data = await response.json();
+  // return data.reply;
+
+  console.log('API调用: 发送AI对话消��', { taskId, message, context });
+  
+  await new Promise(resolve => setTimeout(resolve, 1500));
+  
+  // 模拟AI回复
+  const responses = [
+    '基于当前报告内容，我建议您关注以下几个方面：\n\n1. 首先处理高风险项目\n2. 与法务团队沟通具体修改方案\n3. 考虑与对方协调整条款',
+    '根据合同条款分析，主要风险集中在付款和责任限制方面，建议优先处理这些条款。',
+    '我可以为您详细分析任何特定条款的风险点和改进建议，请告诉我您关注的具体内容。',
+  ];
+  
+  return responses[Math.floor(Math.random() * responses.length)];
+}
+
+/**
+ * 获取聊天历史记录
+ * @param taskId 任务ID
+ * @returns Promise<ChatMessage[]> 聊天记录
+ */
+export async function getChatHistory(taskId: string): Promise<Array<{
+  id: number;
+  role: 'user' | 'assistant';
+  content: string;
+  timestamp: string;
+}>> {
+  // TODO: 实际实现
+  // const response = await fetch(`/api/chat/${taskId}/history`);
+  // return response.json();
+
+  console.log('API调用: 获取聊天历史记录', { taskId });
+  
+  await new Promise(resolve => setTimeout(resolve, 300));
+  
+  return [
+    {
+      id: 1,
+      role: 'user',
+      content: '这份合同的主要风险点是什么？',
+      timestamp: '2025-09-11T14:30:00Z'
+    },
+    {
+      id: 2,
+      role: 'assistant',
+      content: '根据审查报告，这份合同的主要风险点包括：\n\n1. **付款条款风险**（高风险）\n   - 付款期限120天超过行业标准\n   - 缺少逾期付款违约金条款\n\n2. **责任条款风险**（中等风险）\n   - 缺少责任上限设置\n   - 可能面临无限责任\n\n建议优先处理付款条款相关问题。',
+      timestamp: '2025-09-11T14:30:15Z'
+    }
+  ];
+}
+
+// ==================== 仪表板相关API ====================
+
+/**
+ * 获取仪表板统计数据
+ * @param timeRange 时间范围
+ * @returns Promise<DashboardStats> 统计数据
+ */
+export async function getDashboardStats(timeRange?: '7d' | '30d' | '90d'): Promise<DashboardStats> {
+  // TODO: 实际实现
+  // const response = await fetch(`/api/dashboard/stats?timeRange=${timeRange || '30d'}`);
+  // return response.json();
+
+  console.log('API调用: 获取仪表板统计数据', { timeRange });
+  
+  await new Promise(resolve => setTimeout(resolve, 500));
+  
+  return {
+    totalContracts: 156,
+    completedTasks: 142,
+    pendingTasks: 14,
+    highRiskContracts: 23,
+    recentTasks: [
+      {
+        id: 'task-001',
+        contractId: 'contract-001',
+        contractTitle: '软件采购合同-A公司',
+        type: 'review',
+        status: 'completed',
+        progress: 100,
+        createdAt: '2025-09-10T11:00:00Z',
+        riskLevel: 'medium',
+      },
+      {
+        id: 'task-002',
+        contractId: 'contract-002', 
+        contractTitle: '服务协议-B公司',
+        type: 'review',
+        status: 'processing',
+        progress: 65,
+        createdAt: '2025-09-11T09:15:00Z',
+        riskLevel: 'high',
+      }
+    ],
+    riskDistribution: {
+      high: 23,
+      medium: 45,
+      low: 88,
+    }
+  };
+}
+
+// ==================== 系统配置相关API ====================
+
+/**
+ * 获取系统配置
+ * @returns Promise<SystemConfig> 系统配置
+ */
+export async function getSystemConfig(): Promise<{
+  contractTypes: Array<{ value: string; label: string; }>;
+  reviewItems: Array<{ id: string; name: string; description: string; }>;
+  riskRules: Record<string, any>;
+}> {
+  // TODO: 实际实现
+  // const response = await fetch('/api/system/config');
+  // return response.json();
+
+  console.log('API调用: 获取系统配置');
+  
+  await new Promise(resolve => setTimeout(resolve, 300));
+  
+  return {
+    contractTypes: [
+      { value: 'purchase', label: '采购合同' },
+      { value: 'service', label: '服务协议' },
+      { value: 'employment', label: '劳动合同' },
+      { value: 'lease', label: '租赁合同' },
+      { value: 'partnership', label: '合作协议' },
+    ],
+    reviewItems: [
+      { id: 'payment', name: '付款条款', description: '审查付款期限、方式、条件等' },
+      { id: 'delivery', name: '交付条款', description: '审查交付时间、标准、验收等' },
+      { id: 'liability', name: '责任条款', description: '审查违约责任、赔偿限制等' },
+      { id: 'termination', name: '终止条款', description: '审查合同终止条件和程序' },
+      { id: 'intellectual', name: '知识产权', description: '审查知识产权归属和保护' },
+    ],
+    riskRules: {
+      payment: {
+        maxDays: 90,
+        requirePenalty: true,
+      },
+      liability: {
+        requireCap: true,
+        maxPercentage: 100,
+      }
+    }
+  };
+}
+
+// ==================== 审查规则管理相关API ====================
+
+/**
+ * 审查规则类型定义
+ */
+export interface ReviewRule {
+  id: number;
+  ruleName: string;
+  ruleType: 'specific' | 'fallback' | 'extended';
+  ruleTypeDescription: string;
+  applicableContractType: string[];
+  applicableClauseType: string[];
+  ruleContent: string;
+  promptModeCode: 0 | 1 | 2;
+  promptModeDescription: string;
+  enabled: boolean;
+  createTime: string;
+  updateTime: string;
+  remark?: string;
+  fallbackRule: boolean;
+  extendedRule: boolean;
+}
+
+/**
+ * 创建审查规则请求
+ */
+export interface CreateReviewRuleRequest {
+  ruleName: string;
+  ruleType: 'specific' | 'fallback' | 'extended';
+  applicableContractType: string[];
+  applicableClauseType: string[];
+  ruleContent: string;
+  promptModeCode: 0 | 1 | 2;
+  remark?: string;
+}
+
+/**
+ * 更新审查规则请求
+ */
+export interface UpdateReviewRuleRequest {
+  ruleName: string;
+  ruleType: 'specific' | 'fallback' | 'extended';
+  applicableContractType: string[];
+  applicableClauseType: string[];
+  ruleContent: string;
+  promptModeCode: 0 | 1 | 2;
+  remark?: string;
+}
+
+/**
+ * 审查规则搜索请求
+ */
+export interface ReviewRuleSearchRequest {
+  ruleName?: string;
+  ruleType?: 'specific' | 'fallback' | 'extended';
+  contractType?: string;
+  clauseType?: string;
+  enabled?: boolean;
+  promptModeCode?: 0 | 1 | 2;
+  page?: number;
+  size?: number;
+  sort?: string;
+  direction?: 'ASC' | 'DESC';
+}
+
+/**
+ * 分页响应
+ */
+export interface PageResponse<T> {
+  totalPages: number;
+  totalElements: number;
+  first: boolean;
+  last: boolean;
+  size: number;
+  content: T[];
+  number: number;
+  numberOfElements: number;
+  empty: boolean;
+}
+
+/**
+ * 搜索审查规则
+ * @param request 搜索请求参数
+ * @returns Promise<PageResponse<ReviewRule>> 分页结果
+ */
+export async function searchReviewRules(request: ReviewRuleSearchRequest): Promise<PageResponse<ReviewRule>> {
+  return http.post<PageResponse<ReviewRule>>(API_CONFIG.PREFIX_MANAGEMENT + '/review-rules/list', request, {
+    auth: true
+  });
+}
+
+/**
+ * 获取所有审查规则（不分页）
+ * @returns Promise<ReviewRule[]> 规则列表
+ */
+export async function getAllReviewRules(): Promise<ReviewRule[]> {
+  return http.get<ReviewRule[]>(API_CONFIG.PREFIX_MANAGEMENT + '/review-rules', {
+    auth: true
+  });
+}
+
+/**
+ * 根据ID获取审查规则
+ * @param id 规则ID
+ * @returns Promise<ReviewRule> 规则详情
+ */
+export async function getReviewRuleById(id: number): Promise<ReviewRule> {
+  return http.get<ReviewRule>(API_CONFIG.PREFIX_MANAGEMENT + `/review-rules/${id}`, {
+    auth: true
+  });
+}
+
+/**
+ * 创建审查规则
+ * @param request 创建请求
+ * @returns Promise<ReviewRule> 创建的规则
+ */
+export async function createReviewRule(request: CreateReviewRuleRequest): Promise<ReviewRule> {
+  return http.post<ReviewRule>(API_CONFIG.PREFIX_MANAGEMENT + '/review-rules', request, {
+    auth: true
+  });
+}
+
+/**
+ * 更新审查规则
+ * @param id 规则ID
+ * @param request 更新请求
+ * @returns Promise<ReviewRule> 更新后的规则
+ */
+export async function updateReviewRule(id: number, request: UpdateReviewRuleRequest): Promise<ReviewRule> {
+  return http.put<ReviewRule>(API_CONFIG.PREFIX_MANAGEMENT + `/review-rules/${id}`, request, {
+    auth: true
+  });
+}
+
+/**
+ * 删除审查规则
+ * @param id 规则ID
+ * @returns Promise<boolean> 删除结果
+ */
+export async function deleteReviewRule(id: number): Promise<boolean> {
+  await http.delete(API_CONFIG.PREFIX_MANAGEMENT + `/review-rules/${id}`, {
+    auth: true
+  });
+  return true;
+}
+
+/**
+ * 批量删除审查规则
+ * @param ids 规则ID列表
+ * @returns Promise<number> 删除的数量
+ */
+export async function batchDeleteReviewRules(ids: number[]): Promise<number> {
+  const result = await http.post<{ deletedCount: number }>(API_CONFIG.PREFIX_MANAGEMENT + '/review-rules/batch-delete', { ids }, {
+    auth: true
+  });
+  return result.deletedCount;
+}
+
+/**
+ * 启用/禁用审查规则
+ * @param id 规则ID
+ * @param enabled 启用状态
+ * @returns Promise<boolean> 操作结果
+ */
+export async function toggleReviewRuleStatus(id: number, enabled: boolean): Promise<boolean> {
+  await http.patch(API_CONFIG.PREFIX_MANAGEMENT + `/review-rules/${id}/status`, { enabled }, {
+    auth: true
+  });
+  return true;
+}
+
+/**
+ * 获取合同类型列表
+ * @returns Promise<string[]> 合同类型列表
+ */
+export async function getContractTypes(): Promise<string[]> {
+  return http.get<string[]>(API_CONFIG.PREFIX_MANAGEMENT + '/contract-types', {
+    auth: true
+  });
+}
+
+/**
+ * 获取条款类型列表
+ * @returns Promise<string[]> 条款类型列表
+ */
+export async function getClauseTypes(): Promise<string[]> {
+  return http.get<string[]>(API_CONFIG.PREFIX_MANAGEMENT + '/clause-types', {
+    auth: true
+  });
+}
