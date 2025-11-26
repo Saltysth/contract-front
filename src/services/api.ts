@@ -904,7 +904,7 @@ export async function toggleReviewRuleStatus(id: number, enabled: boolean): Prom
  * @returns Promise<string[]> 合同类型列表
  */
 export async function getContractTypes(): Promise<string[]> {
-  return http.get<string[]>(API_CONFIG.PREFIX_MANAGEMENT + '/contract-types', {
+  return http.get<string[]>(API_CONFIG.PREFIX_MANAGEMENT + '/contracts/contract-types', {
     auth: true
   });
 }
@@ -914,7 +914,7 @@ export async function getContractTypes(): Promise<string[]> {
  * @returns Promise<string[]> 条款类型列表
  */
 export async function getClauseTypes(): Promise<string[]> {
-  return http.get<string[]>(API_CONFIG.PREFIX_MANAGEMENT + '/clause-types', {
+  return http.get<string[]>(API_CONFIG.PREFIX_MANAGEMENT + '/clauses/clause-types', {
     auth: true
   });
 }
