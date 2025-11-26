@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from './ui/tabs';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from './ui/card';
 import { ReviewRuleManagement } from './ReviewRuleManagement';
+import { PromptRuleManagement } from './PromptRuleManagement';
 import { Settings, FileText, BookOpen, Database } from 'lucide-react';
 
 export function ConfigManagement() {
@@ -41,19 +42,8 @@ export function ConfigManagement() {
           <ReviewRuleManagement />
         </TabsContent>
 
-        <TabsContent value="prompts">
-          <Card>
-            <CardHeader>
-              <CardTitle>提示词规则</CardTitle>
-              <CardDescription>配置AI审查提示词模板和规则</CardDescription>
-            </CardHeader>
-            <CardContent>
-              <div className="text-center py-12 text-gray-500">
-                <BookOpen className="h-16 w-16 mx-auto mb-4 text-gray-400" />
-                <p>提示词规则管理功能即将上线</p>
-              </div>
-            </CardContent>
-          </Card>
+        <TabsContent value="prompts" className="space-y-6">
+          <PromptRuleManagement />
         </TabsContent>
 
         <TabsContent value="knowledge">

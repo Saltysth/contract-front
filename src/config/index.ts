@@ -166,6 +166,40 @@ export const BUSINESS_CONSTANTS = {
     1: '标准模式',
     2: '高级模式',
   },
+
+  // 提示词类型
+  PROMPT_RULE_TYPES: {
+    INNER: 'INNER',    // 内置提示词
+    CUSTOM: 'CUSTOM',  // 自定义提示词
+  },
+
+  // 提示词类型标签
+  PROMPT_RULE_TYPE_LABELS: {
+    INNER: '内置提示词',
+    CUSTOM: '自定义提示词',
+  },
+
+  // 提示词角色
+  PROMPT_ROLES: {
+    SYSTEM: 'SYSTEM',     // 系统角色
+    USER: 'USER',         // 用户角色
+    ASSISTANT: 'ASSISTANT', // 助手角色
+  },
+
+  // 提示词角色标签
+  PROMPT_ROLE_LABELS: {
+    SYSTEM: '系统提示词',
+    USER: '用户提示词',
+    ASSISTANT: '助手提示词',
+  },
+
+  // 提示词响应格式
+  PROMPT_RESPONSE_FORMATS: [
+    'markdown',
+    'json',
+    'text',
+    'html',
+  ],
   
   // 任务状态
   TASK_STATUS: {

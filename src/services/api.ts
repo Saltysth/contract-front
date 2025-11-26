@@ -919,3 +919,190 @@ export async function getClauseTypes(): Promise<string[]> {
     auth: true
   });
 }
+
+// ==================== 提示词模板相关类型 ====================
+
+export interface PromptRule {
+  id: number;
+  promptName: string;
+  promptType: 'INNER' | 'CUSTOM';
+  promptRole: 'SYSTEM' | 'USER' | 'ASSISTANT';
+  promptContent: string;
+  enabled: boolean;
+  responseFormat: string;
+  remark?: string;
+  createdBy: number;
+  updatedBy: number;
+  createdTime: string;
+  updatedTime: string;
+  objectVersionNumber: number;
+}
+
+export interface CreatePromptRuleRequest {
+  promptName: string;
+  promptType: 'INNER' | 'CUSTOM';
+  promptRole: 'SYSTEM' | 'USER' | 'ASSISTANT';
+  promptContent: string;
+  enabled: boolean;
+  responseFormat?: string;
+  remark?: string;
+}
+
+export interface UpdatePromptRuleRequest {
+  promptName: string;
+  promptContent: string;
+  enabled: boolean;
+  responseFormat?: string;
+  remark?: string;
+}
+
+export interface PromptRuleSearchRequest {
+  promptName?: string;
+  promptTypes?: ('INNER' | 'CUSTOM')[];
+  promptRoles?: ('SYSTEM' | 'USER' | 'ASSISTANT')[];
+  enabled?: boolean;
+  responseFormat?: string;
+  createdBy?: number;
+  createdTimeStart?: string;
+  createdTimeEnd?: string;
+  updatedTimeStart?: string;
+  updatedTimeEnd?: string;
+  remark?: string;
+  keyword?: string;
+  page?: number;
+  size?: number;
+  sort?: string;
+  direction?: 'ASC' | 'DESC';
+}
+
+// ==================== 提示词模板相关API ====================
+
+/**
+ * 分页查询提示词模板
+ * @param request 查询请求
+ * @returns Promise<PageResponse<PromptRule>> 分页结果
+ */
+export async function searchPromptRules(request: PromptRuleSearchRequest): Promise<PageResponse<PromptRule>> {
+  return http.post<PageResponse<PromptRule>>(API_CONFIG.PREFIX_MANAGEMENT + '/prompts/search', request, {
+    auth: true
+  });
+}
+
+/**
+ * 获取所有提示词模板（不分页）
+ * @returns Promise<PromptRule[]> 提示词列表
+ */
+export async function getAllPromptRules(): Promise<PromptRule[]> {
+  return http.get<PromptRule[]>(API_CONFIG.PREFIX_MANAGEMENT + '/prompts/list', {
+    auth: true
+  });
+}
+
+/**
+ * 根据ID获取提示词模板
+ * @param id 提示词模板ID
+ * @returns Promise<PromptRule> 提示词详情
+ */
+export async function getPromptRuleById(id: number): Promise<PromptRule> {
+  return http.get<PromptRule>(API_CONFIG.PREFIX_MANAGEMENT + `/prompts/${id}`, {
+    auth: true
+  });
+}
+
+/**
+ * 创建提示词模板
+ * @param request 创建请求
+ * @returns Promise<PromptRule> 创建的提示词模板
+ */
+export async function createPromptRule(request: CreatePromptRuleRequest): Promise<PromptRule> {
+  return http.post<PromptRule>(API_CONFIG.PREFIX_MANAGEMENT + '/prompts', request, {
+    auth: true
+  });
+}
+
+/**
+ * 更新提示词模板
+ * @param id 提示词模板ID
+ * @param request 更新请求
+ * @returns Promise<PromptRule> 更新后的提示词模板
+ */
+export async function updatePromptRule(id: number, request: UpdatePromptRuleRequest): Promise<PromptRule> {
+  return http.put<PromptRule>(API_CONFIG.PREFIX_MANAGEMENT + `/prompts/${id}`, request, {
+    auth: true
+  });
+}
+
+/**
+ * 删除提示词模板
+ * @param id 提示词模板ID
+ * @returns Promise<boolean> 删除结果
+ */
+export async function deletePromptRule(id: number): Promise<boolean> {
+  await http.delete(API_CONFIG.PREFIX_MANAGEMENT + `/prompts/${id}`, {
+    auth: true
+  });
+  return true;
+}
+
+/**
+ * 启用提示词模板
+ * @param id 提示词模板ID
+ * @returns Promise<boolean> 操作结果
+ */
+export async function enablePromptRule(id: number): Promise<boolean> {
+  await http.put(API_CONFIG.PREFIX_MANAGEMENT + `/prompts/${id}/enable`, {}, {
+    auth: true
+  });
+  return true;
+}
+
+/**
+ * 禁用提示词模板
+ * @param id 提示词模板ID
+ * @returns Promise<boolean> 操作结果
+ */
+export async function disablePromptRule(id: number): Promise<boolean> {
+  await http.put(API_CONFIG.PREFIX_MANAGEMENT + `/prompts/${id}/disable`, {}, {
+    auth: true
+  });
+  return true;
+}
+
+/**
+ * 获取所有启用的提示词模板（分页）
+ * @param pageNum 页码
+ * @param pageSize 页面大小
+ * @returns Promise<PageResponse<PromptRule>> 分页结果
+ */
+export async function getEnabledPromptRules(pageNum?: number, pageSize?: number): Promise<PageResponse<PromptRule>> {
+  const params = new URLSearchParams();
+  if (pageNum !== undefined) params.append('pageNum', pageNum.toString());
+  if (pageSize !== undefined) params.append('pageSize', pageSize.toString());
+
+  return http.get<PageResponse<PromptRule>>(
+    `${API_CONFIG.PREFIX_MANAGEMENT}/prompts/enabled?${params.toString()}`,
+    { auth: true }
+  );
+}
+
+/**
+ * 根据类型获取启用的提示词模板（分页）
+ * @param type 提示词类型
+ * @param pageNum 页码
+ * @param pageSize 页面大小
+ * @returns Promise<PageResponse<PromptRule>> 分页结果
+ */
+export async function getEnabledPromptRulesByType(
+  type: string,
+  pageNum?: number,
+  pageSize?: number
+): Promise<PageResponse<PromptRule>> {
+  const params = new URLSearchParams();
+  if (pageNum !== undefined) params.append('pageNum', pageNum.toString());
+  if (pageSize !== undefined) params.append('pageSize', pageSize.toString());
+
+  return http.get<PageResponse<PromptRule>>(
+    `${API_CONFIG.PREFIX_MANAGEMENT}/prompts/enabled/${type}?${params.toString()}`,
+    { auth: true }
+  );
+}
