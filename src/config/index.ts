@@ -17,7 +17,7 @@ const getEnv = (key: string, defaultValue: string = ''): string => {
  */
 export const API_CONFIG = {
   // API基础URL - 根据环境自动切换
-  BASE_URL: getEnv('VITE_API_BASE_URL', 'http://localhost:9090'),
+  BASE_URL: getEnv('VITE_API_BASE_URL', 'http://49.234.23.207:9090'),
   
   // API超时时间（毫秒）
   TIMEOUT: 30000,

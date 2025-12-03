@@ -813,7 +813,7 @@ export interface PageResponse<T> {
  * @returns Promise<PageResponse<ReviewRule>> 分页结果
  */
 export async function searchReviewRules(request: ReviewRuleSearchRequest): Promise<PageResponse<ReviewRule>> {
-  return http.post<PageResponse<ReviewRule>>(API_CONFIG.PREFIX_MANAGEMENT + '/review-rules/list', request, {
+  return http.post<PageResponse<ReviewRule>>(API_CONFIG.PREFIX_MANAGEMENT + '/review-rules/search', request, {
     auth: true
   });
 }
