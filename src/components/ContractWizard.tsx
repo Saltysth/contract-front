@@ -653,7 +653,6 @@ export function ContractWizard() {
                           <TableHead className="w-16">跳过审查</TableHead>
                           <TableHead>条款标题</TableHead>
                           <TableHead>内容片段</TableHead>
-                          <TableHead className="w-16">排序</TableHead>
                           <TableHead className="w-16">操作</TableHead>
                         </TableRow>
                       </TableHeader>
@@ -701,10 +700,7 @@ export function ContractWizard() {
                                   </Button>
                                 </div>
                               </TableCell>
-                              <TableCell>
-                                <Badge variant="outline">{clause.order}</Badge>
-                              </TableCell>
-                              <TableCell>
+                                <TableCell>
                                 <div className="flex space-x-1">
                                   <Button variant="ghost" size="sm">
                                     <Edit2 className="h-4 w-4" />
