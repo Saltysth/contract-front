@@ -23,12 +23,14 @@ export const API_CONFIG = {
   TIMEOUT: 30000,
   
   // 是否启用模拟数据（开发环境可设置为true）
-  USE_MOCK: getEnv('VITE_USE_MOCK', 'true') === 'true' || true,
-  
+  USE_MOCK: getEnv('VITE_USE_MOCK', 'false') === 'true' || false,
+
   // API版本
   VERSION: 'v1',
 
-  PREFIX_MANAGEMENT: '/cm/api/v1'
+  PREFIX_MANAGEMENT: '/cm/api/v1',
+  PREFIX_FILE_STORAGE: '/cfs/api/v1',
+  PREFIX_REVIEW_ENGINE: '/cre/api/v1'
 };
 
 /**

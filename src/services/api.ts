@@ -14,6 +14,83 @@ import http from '../utils/http';
 
 // ==================== 类型定义 ====================
 
+// 文件上传相关类型
+export interface FileUploadRequest {
+  file: File;
+  bucketName?: string;
+  privateKey?: string;
+  needPreview?: boolean;
+}
+
+export interface FileUploadResponse {
+  fileUrl: string;
+  fileUuid: string;
+  fileName: string;
+}
+
+export interface FileInfoResponse {
+  uuid: string;
+  fileUrl: string;
+  fileName: string;
+  fileSize: number;
+  fileType: string;
+  bucketName: string;
+  directory: string;
+  isEncrypted: boolean;
+  createdTime: string;
+  updatedTime: string;
+}
+
+// 合同分类相关类型
+export interface ContractClassificationResponse {
+  contractId: number;
+  contractType: string;
+  contractTypeDisplayName: string;
+  confidence: number;
+  success: boolean;
+}
+
+// 操作日志相关类型
+export interface OperationLogQueryRequest {
+  contractId?: number;
+  extractionId?: number;
+  resourceType?: string; // 修正参数名，与后端DTO保持一致
+}
+
+export interface OperationLogDTO {
+  resourceType: string;
+  description: string;
+  result: string;
+  createdTime: string;
+}
+
+export interface ApiResponseListOperationLogDTO {
+  code: number;
+  message: string;
+  data: OperationLogDTO[];
+  timestamp: number;
+}
+
+// 合同审查任务相关类型
+export interface ContractReviewCreateRequestDto {
+  fileUuid: string;
+}
+
+export interface ContractReviewRequestDto {
+  fileUuid: string;
+  contractId: number;
+  contractTitle: string;
+  reviewType?: string;
+}
+
+export interface ContractTaskDto {
+  id: string;
+  status: string;
+  fileUuid: string;
+  contractId?: number;
+  createdTime: string;
+}
+
 export interface Contract {
   id: string;
   name: string;
@@ -22,6 +99,8 @@ export interface Contract {
   uploadedAt: string;
   fileSize?: number;
   fileName?: string;
+  fileUuid?: string;
+  contractId?: number;
 }
 
 export interface Task {
@@ -144,6 +223,92 @@ export interface DashboardStats {
   };
 }
 
+// ==================== 文件存储相关API ====================
+
+/**
+ * 上传文件（UUID模式）
+ * @param request 上传请求参数
+ * @returns Promise<FileUploadResponse> 上传响应
+ */
+export async function uploadFileByUuid(request: FileUploadRequest): Promise<FileUploadResponse> {
+  if (API_CONFIG.USE_MOCK) {
+    // 模拟上传延迟
+    await new Promise(resolve => setTimeout(resolve, 2000));
+
+    const fileUuid = `${Date.now()}-${Math.random().toString(36).substring(2, 10)}`;
+
+    return {
+      fileUrl: `${API_CONFIG.BASE_URL}/files/${fileUuid}`,
+      fileUuid,
+      fileName: request.file.name
+    };
+  }
+
+  const formData = new FormData();
+  formData.append('file', request.file);
+  formData.append('bucketName', request.bucketName || 'contract'); // 修正为 contract
+  if (request.privateKey) {
+    formData.append('privateKey', request.privateKey);
+  }
+  if (request.needPreview) {
+    formData.append('needPreview', request.needPreview.toString());
+  }
+
+  return http.upload<FileUploadResponse>('http://49.234.23.207:9090/cfs/api/v1/files/uuid/upload', formData);
+}
+
+/**
+ * 查询文件信息（UUID模式）
+ * @param fileUuid 文件UUID
+ * @returns Promise<FileInfoResponse> 文件信息
+ */
+export async function queryFileByUuid(fileUuid: string): Promise<FileInfoResponse> {
+  if (API_CONFIG.USE_MOCK) {
+    // 模拟查询延迟
+    await new Promise(resolve => setTimeout(resolve, 300));
+
+    return {
+      uuid: fileUuid,
+      fileUrl: `${API_CONFIG.BASE_URL}/files/${fileUuid}`,
+      fileName: '示例合同.pdf',
+      fileSize: 1024000,
+      fileType: 'application/pdf',
+      bucketName: 'contract', // 修正为 contract
+      directory: '2024/09/21/uuid',
+      isEncrypted: false,
+      createdTime: new Date().toISOString(),
+      updatedTime: new Date().toISOString()
+    };
+  }
+
+  return http.get<FileInfoResponse>(`http://49.234.23.207:9090/cfs/api/v1/files/uuid/query?fileUuid=${fileUuid}`);
+}
+
+/**
+ * 下载文件（UUID模式）
+ * @param fileUuid 文件UUID
+ * @param privateKey 解密私钥（可选）
+ * @returns Promise<Blob> 文件数据
+ */
+export async function downloadFileByUuid(fileUuid: string, privateKey?: string): Promise<Blob> {
+  if (API_CONFIG.USE_MOCK) {
+    // 模拟下载延迟
+    await new Promise(resolve => setTimeout(resolve, 1000));
+
+    // 模拟返回文件blob
+    return new Blob(['模拟PDF文件内容'], { type: 'application/pdf' });
+  }
+
+  let url = `http://49.234.23.207:9090/cfs/api/v1/files/uuid/download?fileUuid=${fileUuid}`;
+  if (privateKey) {
+    url += `&privateKey=${privateKey}`;
+  }
+
+  return http.get<Blob>(url, {
+    responseType: 'blob'
+  });
+}
+
 // ==================== 合同管理相关API ====================
 
 /**
@@ -164,10 +329,10 @@ export async function uploadContract(file: File, metadata: { name: string; type:
   // return response.json();
 
   console.log('API调用: 上传合同文件', { fileName: file.name, metadata });
-  
+
   // 模拟上传延迟
   await new Promise(resolve => setTimeout(resolve, 2000));
-  
+
   return {
     id: `contract-${Date.now()}`,
     name: metadata.name,
@@ -680,6 +845,153 @@ export async function getDashboardStats(timeRange?: '7d' | '30d' | '90d'): Promi
   };
 }
 
+// ==================== 合同分类相关API ====================
+
+/**
+ * 获取合同分类信息
+ * @param contractId 合同ID
+ * @returns Promise<ContractClassificationResponse> 合同分类信息
+ */
+export async function getContractClassification(contractId: number): Promise<ContractClassificationResponse> {
+  if (API_CONFIG.USE_MOCK) {
+    // 模拟分类延迟
+    await new Promise(resolve => setTimeout(resolve, 800));
+
+    const types = [
+      { code: 'PURCHASE', displayName: '采购合同' },
+      { code: 'SALES', displayName: '销售合同' },
+      { code: 'SERVICE', displayName: '服务合同' },
+      { code: 'EMPLOYMENT', displayName: '劳动合同' },
+      { code: 'LEASE', displayName: '租赁合同' }
+    ];
+
+    const randomType = types[Math.floor(Math.random() * types.length)];
+
+    return {
+      contractId,
+      contractType: randomType.code,
+      contractTypeDisplayName: randomType.displayName,
+      confidence: Math.random() * 0.3 + 0.7, // 0.7-1.0的置信度
+      success: true
+    };
+  }
+
+  return http.get<ContractClassificationResponse>(`http://49.234.23.207:9090/cm/api/v1/contracts/classification/${contractId}`);
+}
+
+// ==================== 操作日志相关API ====================
+
+/**
+ * 查询操作日志
+ * @param request 查询请求参数
+ * @returns Promise<ApiResponseListOperationLogDTO> 操作日志列表
+ */
+export async function getReviewLog(request: OperationLogQueryRequest): Promise<ApiResponseListOperationLogDTO> {
+  if (API_CONFIG.USE_MOCK) {
+    // 模拟查询延迟
+    await new Promise(resolve => setTimeout(resolve, 500));
+
+    const mockLogs: OperationLogDTO[] = [
+      {
+        resourceType: 'CONTRACT',
+        description: '文档解析完成',
+        result: '成功',
+        createdTime: new Date(Date.now() - 10000).toISOString()
+      },
+      {
+        resourceType: 'CLAUSE_EXTRACTION',
+        description: '类型识别完成',
+        result: '成功',
+        createdTime: new Date(Date.now() - 5000).toISOString()
+      },
+      {
+        resourceType: 'CONTRACT',
+        description: '结构分析完成',
+        result: '成功',
+        createdTime: new Date().toISOString()
+      }
+    ];
+
+    return {
+      code: 200,
+      message: '查询成功',
+      data: mockLogs,
+      timestamp: Date.now()
+    };
+  }
+
+  return http.post<ApiResponseListOperationLogDTO>('http://49.234.23.207:9090/cm/api/v1/operation-logs/clause-extraction/query', request);
+}
+
+// ==================== 合同审查任务相关API ====================
+
+/**
+ * 创建合同审查任务
+ * @param request 创建请求参数
+ * @returns Promise<ContractTaskDto> 创建的任务
+ */
+export async function createContractReviewTask(request: ContractReviewCreateRequestDto): Promise<ContractTaskDto> {
+  if (API_CONFIG.USE_MOCK) {
+    // 模拟创建延迟
+    await new Promise(resolve => setTimeout(resolve, 1500));
+
+    return {
+      id: `task-${Date.now()}`,
+      status: 'PENDING',
+      fileUuid: request.fileUuid,
+      contractId: Math.floor(Math.random() * 1000),
+      createdTime: new Date().toISOString()
+    };
+  }
+
+  return http.post<ContractTaskDto>('http://49.234.23.207:9090/cre/api/v1/contract-review/tasks/', request);
+}
+
+/**
+ * 更新合同审查任务
+ * @param contractTaskId 任务ID
+ * @param request 更新请求参数
+ * @returns Promise<ContractTaskDto> 更新后的任务
+ */
+export async function updateContractReviewTask(contractTaskId: number, request: ContractReviewRequestDto): Promise<ContractTaskDto> {
+  if (API_CONFIG.USE_MOCK) {
+    // 模拟更新延迟
+    await new Promise(resolve => setTimeout(resolve, 1000));
+
+    return {
+      id: contractTaskId.toString(),
+      status: 'PENDING',
+      fileUuid: request.fileUuid,
+      contractId: request.contractId,
+      createdTime: new Date().toISOString()
+    };
+  }
+
+  return http.put<ContractTaskDto>(`http://49.234.23.207:9090/cre/api/v1/contract-review/tasks/${contractTaskId}`, request);
+}
+
+/**
+ * 获取合同审查任务详情
+ * @param taskId 任务ID
+ * @returns Promise<ContractTaskDto> 任务详情
+ */
+export async function getContractReviewTask(taskId: number): Promise<ContractTaskDto> {
+  if (API_CONFIG.USE_MOCK) {
+    // 模拟查询延迟
+    await new Promise(resolve => setTimeout(resolve, 500));
+
+    return {
+      id: taskId.toString(),
+      status: 'PENDING',
+      fileUuid: `file-${Math.random().toString(36).substring(2, 10)}`,
+      contractId: Math.floor(Math.random() * 1000),
+      createdTime: new Date().toISOString()
+    };
+  }
+
+  return http.get<ContractTaskDto>(`http://49.234.23.207:9090/cre/api/v1/contract-review/tasks/${taskId}`);
+}
+
 // ==================== 系统配置相关API ====================
 
 /**
@@ -696,9 +1008,9 @@ export async function getSystemConfig(): Promise<{
   // return response.json();
 
   console.log('API调用: 获取系统配置');
-  
+
   await new Promise(resolve => setTimeout(resolve, 300));
-  
+
   return {
     contractTypes: [
       { value: 'purchase', label: '采购合同' },

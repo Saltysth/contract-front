@@ -123,35 +123,41 @@ class HttpClient {
    * 发送HTTP请求
    */
   async request<T = any>(url: string, config: RequestConfig = {}): Promise<T> {
-    // 应用拦截器
-    config = await this.runRequestInterceptors(config);
+      // 应用拦截器
+      config = await this.runRequestInterceptors(config);
 
-    // 设置默认值
-    const {
-      auth = false,
-      timeout = API_CONFIG.TIMEOUT,
-      fullResponse = false,
-      ...fetchConfig
-    } = config;
+      // 设置默认值
+      const {
+          auth = false,
+          timeout = API_CONFIG.TIMEOUT,
+          fullResponse = false,
+          ...fetchConfig
+      } = config;
 
-    // 构建完整URL
-    const fullUrl = getApiUrl(url);
+      // 构建完整URL
+      const fullUrl = getApiUrl(url);
 
-    // 设置默认headers
-    const headers = new Headers(fetchConfig.headers);
-    if (!headers.has('Content-Type') && fetchConfig.body) {
-      headers.set('Content-Type', 'application/json');
-    }
+      // 设置默认headers
+      const headers = new Headers(fetchConfig.headers);
 
-    // 添加认证token
-    if (auth) {
-      const token = this.getAuthToken();
-      if (token) {
-        headers.set('Authorization', `Bearer ${token}`);
+      // 【核心修复】仅当body不是FormData时，才自动设置Content-Type为application/json
+      if (
+          !headers.has('Content-Type')
+          && fetchConfig.body
+          && !(fetchConfig.body instanceof FormData) // 排除FormData类型
+      ) {
+          headers.set('Content-Type', 'application/json');
       }
-    }
 
-    fetchConfig.headers = headers;
+      // 添加认证token
+      if (auth) {
+          const token = this.getAuthToken();
+          if (token) {
+              headers.set('Authorization', `Bearer ${token}`);
+          }
+      }
+
+      fetchConfig.headers = headers;
 
     try {
       // 创建超时控制器
