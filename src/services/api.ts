@@ -23,9 +23,13 @@ export interface FileUploadRequest {
 }
 
 export interface FileUploadResponse {
+  uuid: string;           // 后端返回的是uuid，不是fileUuid
   fileUrl: string;
-  fileUuid: string;
   fileName: string;
+  fileSize?: number;      // 可选字段，实际API返回包含
+  fileType?: string;      // 可选字段，实际API返回包含
+  isEncrypted?: boolean;  // 可选字段，实际API返回包含
+  timestamp?: string;     // 可选字段，实际API返回包含
 }
 
 export interface FileInfoResponse {
@@ -73,7 +77,9 @@ export interface ApiResponseListOperationLogDTO {
 
 // 合同审查任务相关类型
 export interface ContractReviewCreateRequestDto {
+  contractTitle: string;
   fileUuid: string;
+  contractStatus: string;
 }
 
 export interface ContractReviewRequestDto {
@@ -235,12 +241,16 @@ export async function uploadFileByUuid(request: FileUploadRequest): Promise<File
     // 模拟上传延迟
     await new Promise(resolve => setTimeout(resolve, 2000));
 
-    const fileUuid = `${Date.now()}-${Math.random().toString(36).substring(2, 10)}`;
+    const uuid = `${Date.now()}-${Math.random().toString(36).substring(2, 10)}`;
 
     return {
-      fileUrl: `${API_CONFIG.BASE_URL}/files/${fileUuid}`,
-      fileUuid,
-      fileName: request.file.name
+      uuid,                    // 修正字段名
+      fileUrl: `${API_CONFIG.BASE_URL}/files/${uuid}`,
+      fileName: request.file.name,
+      fileSize: request.file.size,
+      fileType: request.file.type,
+      isEncrypted: false,
+      timestamp: new Date().toISOString()
     };
   }
 
@@ -944,7 +954,8 @@ export async function createContractReviewTask(request: ContractReviewCreateRequ
     };
   }
 
-  return http.post<ContractTaskDto>('http://49.234.23.207:9090/cre/api/v1/contract-review/tasks/', request);
+  // 使用BASE_URL + 端点路径，遵循现有API规范
+  return http.post<ContractTaskDto>(`${API_CONFIG.BASE_URL}${API_CONFIG.PREFIX_REVIEW_ENGINE}/contract-review/tasks`, request);
 }
 
 /**

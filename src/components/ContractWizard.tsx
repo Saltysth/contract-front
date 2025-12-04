@@ -269,9 +269,13 @@ export function ContractWizard() {
         needPreview: true
       });
 
+      console.log(uploadResponse)
       // 创建审查任务
+      const contractTitle = file.name.replace(/\.[^/.]+$/, ''); // 去掉文件扩展名作为合同标题
       const taskResponse = await createContractReviewTask({
-        fileUuid: uploadResponse.fileUuid
+        contractTitle,
+        fileUuid: uploadResponse.data.uuid,  // 修正：使用uuid字段而不是fileUuid
+        contractStatus: 'DRAFT'
       });
 
       // 更新状态
@@ -281,9 +285,9 @@ export function ContractWizard() {
           name: file.name,
           size: file.size,
           type: file.type,
-          fileUuid: uploadResponse.fileUuid
+          fileUuid: uploadResponse.uuid  // 修正：使用uuid字段
         }],
-        fileUuid: uploadResponse.fileUuid,
+        fileUuid: uploadResponse.uuid,  // 修正：使用uuid字段
         currentTaskId: taskResponse.id,
         title: prev.title || file.name.replace(/\.[^/.]+$/, '') // 如果没有标题，使用文件名
       }));
