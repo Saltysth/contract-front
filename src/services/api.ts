@@ -114,6 +114,7 @@ export interface Task {
   contractId: string;
   contractTitle: string;
   type: string;
+  contractType: string;
   status: 'pending' | 'processing' | 'completed' | 'failed' | 'retrying';
   progress: number;
   createdAt: string;
@@ -485,6 +486,7 @@ export async function getTasks(params?: {
       contractId: 'contract-001',
       contractTitle: '软件采购合同-A公司',
       type: 'review',
+      contractType: '采购合同',
       status: 'completed',
       progress: 100,
       createdAt: '2025-09-10T11:00:00Z',
@@ -498,6 +500,7 @@ export async function getTasks(params?: {
       contractId: 'contract-002',
       contractTitle: '服务协议-B公司',
       type: 'review',
+      contractType: '服务协议',
       status: 'processing',
       progress: 65,
       createdAt: '2025-09-11T09:15:00Z',

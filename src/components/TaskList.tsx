@@ -222,6 +222,7 @@ export function TaskList() {
               <TableHeader>
                 <TableRow>
                   <TableHead>合同信息</TableHead>
+                  <TableHead>合同类型</TableHead>
                   <TableHead>状态</TableHead>
                   <TableHead>进度</TableHead>
                   <TableHead>风险等级</TableHead>
@@ -234,10 +235,10 @@ export function TaskList() {
                 {filteredTasks.map((task) => (
                   <TableRow key={task.id}>
                     <TableCell>
-                      <div>
-                        <div className="font-medium">{task.contractTitle}</div>
-                        <div className="text-sm text-gray-500">{task.contractType}</div>
-                      </div>
+                      <div className="font-medium">{task.contractTitle}</div>
+                    </TableCell>
+                    <TableCell>
+                      <div className="text-sm">{task.contractType}</div>
                     </TableCell>
                     <TableCell>
                       <StatusBadge status={task.status as any} />
