@@ -274,7 +274,7 @@ export function ContractWizard() {
       const contractTitle = file.name.replace(/\.[^/.]+$/, ''); // 去掉文件扩展名作为合同标题
       const taskResponse = await createContractReviewTask({
         contractTitle,
-        fileUuid: uploadResponse.data.uuid,  // 修正：使用uuid字段而不是fileUuid
+        fileUuid: uploadResponse.uuid,  // 修正：使用uuid字段而不是data.uuid
         contractStatus: 'DRAFT'
       });
 
