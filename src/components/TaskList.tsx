@@ -109,7 +109,7 @@ export function TaskList() {
 
             return {
               id: task.taskId,
-              contractTitle: task.taskName.replace('Contract Review Task - ', ''),
+              contractTitle: task.taskName,
               contractType: task.contractType,
               status: task.status,
               progress: task.progressDetail?.progress || parseInt(task.progress) || 0,
@@ -244,7 +244,7 @@ export function TaskList() {
     // 修正：使用 taskId 而不是 id
     params.append('taskId', task.taskId || task.id);
     // 直接使用后端返回的原始 taskName 值，不做任何修改
-    params.append('contractTitle', task.taskName);
+    params.append('contractTitle', task.contractTitle);
     params.append('contractType', task.contractType);
     if (task.fileUuid) {
       params.append('fileUuid', task.fileUuid);
