@@ -1591,3 +1591,88 @@ export async function getEnabledPromptRulesByType(
     { auth: true }
   );
 }
+
+
+/**
+ * 条款DTO
+ */
+export interface ClauseDTO {
+    id: number;
+    extractionTaskId: number;
+    contractId: number;
+    clauseType: string;
+    clauseTypeDescription: string;
+    clauseTitle: string;
+    clauseContent: string;
+    clausePosition: string;
+    confidenceScore: number;
+    extractedEntities: any;
+    riskLevel: string;
+    riskLevelDescription: string;
+    riskFactors: any;
+    createdTime: string;
+    hasRisk: boolean;
+    isHighRisk: boolean;
+    hasConfidenceScore: boolean;
+    hasExtractedEntities: boolean;
+    hasRiskFactors: boolean;
+}
+
+/**
+ * 获取合同的条款列表
+ * @param contractId 合同ID
+ * @returns Promise<ClauseDTO[]> 条款列表
+ */
+export async function getClausesByContractId(
+    contractId: number
+): Promise<ClauseDTO[]> {
+    return http.get<ClauseDTO[]>(
+        `/cm/api/v1/clauses/contract/${contractId}`,
+        { auth: true }
+    );
+}
+
+/**
+ * 根据条款ID获取条款详情
+ * @param clauseId 条款ID
+ * @returns Promise<ClauseDTO> 条款详情
+ */
+export async function getClauseById(
+    clauseId: number
+): Promise<ClauseDTO> {
+    return http.get<ClauseDTO>(
+        `/cm/api/v1/clauses/${clauseId}`,
+        { auth: true }
+    );
+}
+
+/**
+ * 更新条款
+ * @param clauseId 条款ID
+ * @param clause 条款数据
+ * @returns Promise<ClauseDTO> 更新后的条款
+ */
+export async function updateClause(
+    clauseId: number,
+    clause: ClauseDTO
+): Promise<ClauseDTO> {
+    return http.put<ClauseDTO>(
+        `/cm/api/v1/clauses/${clauseId}`,
+        clause,
+        { auth: true }
+    );
+}
+
+/**
+ * 删除条款
+ * @param clauseId 条款ID
+ * @returns Promise<void>
+ */
+export async function deleteClause(
+    clauseId: number
+): Promise<void> {
+    await http.delete(
+        `/cm/api/v1/clauses/${clauseId}`,
+        { auth: true }
+    );
+}

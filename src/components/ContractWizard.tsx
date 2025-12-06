@@ -13,6 +13,7 @@ import { Badge } from './ui/badge';
 import { Progress } from './ui/progress';
 import { RadioGroup, RadioGroupItem } from './ui/radio-group';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from './ui/table';
+import { ClauseEditDialog } from './ClauseEditDialog';
 import { toast } from "sonner@2.0.3";
 import {
   uploadFileByUuid,
@@ -22,12 +23,17 @@ import {
   getContractReviewTask,
   getContractClassification,
   getReviewLog,
+  getClausesByContractId,
+  getClauseById,
+  updateClause,
+  deleteClause,
   type FileUploadResponse,
   type FileInfoResponse,
   type ContractTaskDto,
   type ContractClassificationResponse,
   type OperationLogQueryRequest,
-  type ApiResponseListOperationLogDTO
+  type ApiResponseListOperationLogDTO,
+  type ClauseDTO
 } from '../services/api';
 import { 
   Upload, 
@@ -49,7 +55,8 @@ import {
   Plus,
   Trash2,
   Edit2,
-  AlertCircle
+  AlertCircle,
+  Loader2
 } from 'lucide-react';
 
 const contractTypes = [
@@ -161,10 +168,17 @@ export function ContractWizard() {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [extractionStatus, setExtractionStatus] = useState<'pending' | 'success' | 'failed'>('success');
   const [reviewMode, setReviewMode] = useState<'all' | 'partial' | 'custom'>('all');
-  const [expandedGroups, setExpandedGroups] = useState<string[]>(['basic', 'commercial', 'legal', 'protection']);
+  const [expandedGroups, setExpandedGroups] = useState<string[]>([]);
   const [showSkip, setShowSkip] = useState(false);
   const [errors, setErrors] = useState<{[key: string]: string}>({});
-  
+
+  // Clause related state
+  const [clauses, setClauses] = useState<ClauseDTO[]>([]);
+  const [selectedClauseId, setSelectedClauseId] = useState<number | null>(null);
+  const [isLoadingClauses, setIsLoadingClauses] = useState(false);
+  const [editingClause, setEditingClause] = useState<ClauseDTO | null>(null);
+  const [isEditDialogOpen, setIsEditDialogOpen] = useState(false);
+
   const [formData, setFormData] = useState({
     // Step 1: Upload
     files: [] as {name: string, size: number, type: string, fileUuid?: string}[],
@@ -279,6 +293,103 @@ export function ContractWizard() {
     toast.success('已移除文件');
   };
 
+  // 加载条款列表
+  const loadClauses = async () => {
+    if (!formData.contractId) return;
+
+    setIsLoadingClauses(true);
+    try {
+      const result = await getClausesByContractId(formData.contractId);
+      setClauses(result);
+
+      // 自动展开所有分类
+      const types = [...new Set(result.map(c => c.clauseTypeDescription))];
+      setExpandedGroups(types);
+
+      // 如果没有选中的条款，默认选中第一个
+      if (result.length > 0 && !selectedClauseId) {
+        setSelectedClauseId(result[0].id);
+      }
+    } catch (error: any) {
+      console.error('获取条款列表失败:', error);
+      toast.error('获取条款列表失败');
+    } finally {
+      setIsLoadingClauses(false);
+    }
+  };
+
+  // 处理条款更新
+  const handleUpdateClause = async (clause: ClauseDTO) => {
+    try {
+      const updated = await updateClause(clause.id, clause);
+
+      // 更新本地状态
+      setClauses(prev => prev.map(c => c.id === updated.id ? updated : c));
+
+      // 刷新选中的条款
+      if (selectedClauseId === updated.id) {
+        setSelectedClauseId(updated.id);
+      }
+
+      setIsEditDialogOpen(false);
+      setEditingClause(null);
+      toast.success('条款更新成功');
+
+      // 重新加载条款以获取最新数据
+      await loadClauses();
+    } catch (error: any) {
+      console.error('更新条款失败:', error);
+      toast.error('更新条款失败');
+    }
+  };
+
+  // 处理条款删除
+  const handleDeleteClause = async (clauseId: number) => {
+    if (!confirm('确定要删除此条款吗？')) {
+      return;
+    }
+
+    try {
+      await deleteClause(clauseId);
+
+      // 更新本地状态
+      setClauses(prev => prev.filter(c => c.id !== clauseId));
+
+      // 如果删除的是当前选中的条款，选中其他条款
+      if (selectedClauseId === clauseId) {
+        const remaining = clauses.filter(c => c.id !== clauseId);
+        setSelectedClauseId(remaining.length > 0 ? remaining[0].id : null);
+      }
+
+      toast.success('条款删除成功');
+    } catch (error: any) {
+      console.error('删除条款失败:', error);
+      toast.error('删除条款失败');
+    }
+  };
+
+  // 根据条款类型分组
+  const groupClausesByType = () => {
+    const grouped: {[key: string]: ClauseDTO[]} = {};
+
+    clauses.forEach(clause => {
+      const key = clause.clauseTypeDescription;
+      if (!grouped[key]) {
+        grouped[key] = [];
+      }
+      grouped[key].push(clause);
+    });
+
+    return grouped;
+  };
+
+  // 加载条款列表（第三步）
+  useEffect(() => {
+    if (currentStep === 3 && formData.contractId) {
+      loadClauses();
+    }
+  }, [currentStep, formData.contractId]);
+
   const totalSteps = 6;
   const progress = (currentStep / totalSteps) * 100;
 
@@ -302,9 +413,8 @@ export function ContractWizard() {
         }
         break;
       case 3:
-        const hasExtractedClauses = formData.extractedClauses.flatMap(g => g.children || []).some(c => c.needExtraction);
-        if (!hasExtractedClauses) {
-          newErrors.clauses = '请至少选择一个条款进行抽取';
+        if (clauses.length === 0) {
+          newErrors.clauses = '暂无条款数据，请确保合同已上传并完成条款抽取';
         }
         break;
       case 4:
@@ -868,6 +978,10 @@ export function ContractWizard() {
         );
 
       case 3:
+        const groupedClauses = groupClausesByType();
+        const selectedClause = selectedClauseId ? clauses.find(c => c.id === selectedClauseId) : null;
+        const clauseTypes = Object.keys(groupedClauses);
+
         return (
           <div className="space-y-6">
             <div>
@@ -875,248 +989,238 @@ export function ContractWizard() {
               <p className="text-gray-600 text-sm">系统已自动抽取并分类合同条款，您可以查看和调整分类结果</p>
             </div>
 
-            {extractionStatus === 'failed' && (
-              <Card className="border-red-200 bg-red-50">
-                <CardContent className="p-4">
-                  <div className="flex items-center justify-between">
-                    <div className="flex items-center space-x-2">
-                      <AlertTriangle className="h-5 w-5 text-red-600" />
-                      <span className="font-medium text-red-800">条款抽取失败</span>
-                    </div>
-                    <Button variant="outline" size="sm" onClick={() => setExtractionStatus('success')}>
-                      <RotateCcw className="h-4 w-4 mr-2" />
-                      重新抽取
-                    </Button>
-                  </div>
-                  <p className="text-red-700 mt-2">AI服务暂时不可用，请重试或联系管理员</p>
-                </CardContent>
-              </Card>
-            )}
-
-            <div className="grid grid-cols-12 gap-6">
-              {/* Left Sidebar - Category Tree */}
-              <div className="col-span-4">
-                <Card>
-                  <CardHeader>
-                    <CardTitle className="flex items-center justify-between text-base">
-                      <span>条款分类</span>
-                      <Button variant="ghost" size="sm" onClick={() => {
-                        const allExpanded = expandedGroups.length === formData.extractedClauses.length;
-                        setExpandedGroups(allExpanded ? [] : formData.extractedClauses.map(g => g.id));
-                      }}>
-                        {expandedGroups.length === formData.extractedClauses.length ? '全部收起' : '全部展开'}
-                      </Button>
-                    </CardTitle>
-                  </CardHeader>
-                  <CardContent className="p-0">
-                    <div className="space-y-1">
-                      {formData.extractedClauses.map((group) => (
-                        <div key={group.id}>
-                          <button
-                            onClick={() => {
-                              const isExpanded = expandedGroups.includes(group.id);
-                              if (isExpanded) {
-                                setExpandedGroups(expandedGroups.filter(id => id !== group.id));
-                              } else {
-                                setExpandedGroups([...expandedGroups, group.id]);
-                              }
-                            }}
-                            className="w-full flex items-center justify-between p-3 hover:bg-gray-50 border-b transition-colors"
-                          >
-                            <div className="flex items-center space-x-2">
-                              {expandedGroups.includes(group.id) ? (
-                                <ChevronDown className="h-4 w-4" />
-                              ) : (
-                                <ChevronRightIcon className="h-4 w-4" />
-                              )}
-                              <span className="font-medium">{group.name}</span>
-                            </div>
-                            <div className="flex items-center space-x-2">
-                              <Badge variant="outline" className="text-xs">
-                                {group.children?.filter(c => c.needExtraction).length || 0}
-                              </Badge>
-                              <div className="flex space-x-1">
-                                <Button
-                                  variant="ghost"
-                                  size="sm"
-                                  className="h-6 w-6 p-0"
-                                  onClick={(e) => {
-                                    e.stopPropagation();
-                                    const updated = [...formData.extractedClauses];
-                                    const groupIndex = updated.findIndex(g => g.id === group.id);
-                                    if (updated[groupIndex].children) {
-                                      const allExtracted = updated[groupIndex].children!.every(c => c.needExtraction);
-                                      updated[groupIndex].children!.forEach(c => c.needExtraction = !allExtracted);
-                                      setFormData({...formData, extractedClauses: updated});
-                                    }
-                                  }}
-                                  title="需要抽取"
-                                >
-                                  <Checkbox 
-                                    checked={group.children?.every(c => c.needExtraction) || false}
-                                    className="h-3 w-3"
-                                  />
-                                </Button>
-                                <Button
-                                  variant="ghost"
-                                  size="sm"
-                                  className="h-6 w-6 p-0"
-                                  onClick={(e) => {
-                                    e.stopPropagation();
-                                    const updated = [...formData.extractedClauses];
-                                    const groupIndex = updated.findIndex(g => g.id === group.id);
-                                    if (updated[groupIndex].children) {
-                                      const allSkipped = updated[groupIndex].children!.every(c => c.skipReview);
-                                      updated[groupIndex].children!.forEach(c => c.skipReview = !allSkipped);
-                                      setFormData({...formData, extractedClauses: updated});
-                                    }
-                                  }}
-                                  title="跳过审查"
-                                >
-                                  <Switch 
-                                    checked={group.children?.every(c => c.skipReview) || false}
-                                    className="h-3 w-5 scale-75"
-                                  />
-                                </Button>
-                              </div>
-                            </div>
-                          </button>
-                          
-                          {expandedGroups.includes(group.id) && group.children && (
-                            <div className="pl-6 space-y-1 animate-in slide-in-from-top-1 duration-150">
-                              {group.children.map((clause) => (
-                                <div
-                                  key={clause.id}
-                                  className="flex items-center justify-between p-2 hover:bg-gray-50 text-sm transition-colors"
-                                >
-                                  <span className={clause.needExtraction ? '' : 'text-gray-500'}>{clause.name}</span>
-                                  <Badge variant="outline" className="text-xs">
-                                    #{clause.order}
-                                  </Badge>
-                                </div>
-                              ))}
-                            </div>
-                          )}
-                        </div>
-                      ))}
-                    </div>
-                  </CardContent>
-                </Card>
-              </div>
-
-              {/* Right Content - Clause Table */}
-              <div className="col-span-8">
-                <Card>
-                  <CardHeader>
-                    <div className="flex items-center justify-between">
-                      <CardTitle className="text-base">条款列表</CardTitle>
-                      <div className="flex items-center space-x-2">
-                        <Button variant="outline" size="sm">
-                          <Eye className="h-4 w-4 mr-2" />
-                          列显隐
-                        </Button>
-                        <Button variant="outline" size="sm">批量操作</Button>
-                      </div>
-                    </div>
-                  </CardHeader>
-                  <CardContent className="p-0">
-                    <Table>
-                      <TableHeader>
-                        <TableRow>
-                          <TableHead className="w-16">需要抽取</TableHead>
-                          <TableHead className="w-16">跳过审查</TableHead>
-                          <TableHead>条款标题</TableHead>
-                          <TableHead>内容片段</TableHead>
-                          <TableHead className="w-16">操作</TableHead>
-                        </TableRow>
-                      </TableHeader>
-                      <TableBody>
-                        {formData.extractedClauses.map((group) =>
-                          group.children?.map((clause, clauseIndex) => (
-                            <TableRow key={clause.id} className={!clause.needExtraction ? 'opacity-50' : ''}>
-                              <TableCell>
-                                <Checkbox
-                                  checked={clause.needExtraction}
-                                  onCheckedChange={(checked) => {
-                                    const updated = [...formData.extractedClauses];
-                                    const groupIndex = updated.findIndex(g => g.id === group.id);
-                                    if (updated[groupIndex].children) {
-                                      updated[groupIndex].children![clauseIndex].needExtraction = checked as boolean;
-                                      setFormData({...formData, extractedClauses: updated});
-                                    }
-                                  }}
-                                />
-                              </TableCell>
-                              <TableCell>
-                                <Switch
-                                  checked={clause.skipReview}
-                                  onCheckedChange={(checked) => {
-                                    const updated = [...formData.extractedClauses];
-                                    const groupIndex = updated.findIndex(g => g.id === group.id);
-                                    if (updated[groupIndex].children) {
-                                      updated[groupIndex].children![clauseIndex].skipReview = checked;
-                                      setFormData({...formData, extractedClauses: updated});
-                                    }
-                                  }}
-                                />
-                              </TableCell>
-                              <TableCell>
-                                <div>
-                                  <div className="font-medium">{clause.name}</div>
-                                  <div className="text-gray-500 text-sm">{clause.description}</div>
-                                </div>
-                              </TableCell>
-                              <TableCell>
-                                <div className="max-w-xs">
-                                  <p className="text-gray-600 text-sm line-clamp-3">{clause.content}</p>
-                                  <Button variant="link" size="sm" className="p-0 h-auto">
-                                    查看全文
-                                  </Button>
-                                </div>
-                              </TableCell>
-                                <TableCell>
-                                <div className="flex space-x-1">
-                                  <Button variant="ghost" size="sm">
-                                    <Edit2 className="h-4 w-4" />
-                                  </Button>
-                                  <Button variant="ghost" size="sm">
-                                    <Trash2 className="h-4 w-4" />
-                                  </Button>
-                                </div>
-                              </TableCell>
-                            </TableRow>
-                          ))
-                        )}
-                      </TableBody>
-                    </Table>
-                  </CardContent>
-                </Card>
-              </div>
-            </div>
-
-            {extractionStatus === 'success' && (
-              <Card className="border-green-200 bg-green-50">
+            {isLoadingClauses && (
+              <Card className="border-blue-200 bg-blue-50">
                 <CardContent className="p-4">
                   <div className="flex items-center space-x-2">
-                    <CheckCircle className="h-5 w-5 text-green-600" />
-                    <span className="font-medium text-green-800">条款抽取完成</span>
+                    <Loader2 className="h-5 w-5 text-blue-600 animate-spin" />
+                    <span className="font-medium text-blue-800">正在加载条款列表...</span>
                   </div>
-                  <p className="text-green-700 mt-1 text-sm">
-                    共抽取 {formData.extractedClauses.flatMap(g => g.children || []).filter(c => c.needExtraction).length} 项条款，
-                    跳过审查 {formData.extractedClauses.flatMap(g => g.children || []).filter(c => c.skipReview).length} 项
-                  </p>
                 </CardContent>
               </Card>
             )}
 
-            {errors.clauses && (
-              <div className="p-3 bg-red-50 border border-red-200 rounded-lg">
-                <div className="flex items-center space-x-2">
-                  <AlertCircle className="h-4 w-4 text-red-600" />
-                  <p className="text-red-700 text-sm">{errors.clauses}</p>
-                </div>
-              </div>
+            {!isLoadingClauses && clauses.length === 0 && (
+              <Card className="border-yellow-200 bg-yellow-50">
+                <CardContent className="p-4">
+                  <div className="flex items-center space-x-2">
+                    <AlertTriangle className="h-5 w-5 text-yellow-600" />
+                    <span className="font-medium text-yellow-800">暂无条款数据</span>
+                  </div>
+                  <p className="text-yellow-700 mt-2">请确保合同已上传并完成条款抽取</p>
+                </CardContent>
+              </Card>
             )}
+
+            {!isLoadingClauses && clauses.length > 0 && (
+              <>
+                <div className="grid grid-cols-12 gap-6">
+                  {/* Left Sidebar - Category Tree */}
+                  <div className="col-span-4">
+                    <Card>
+                      <CardHeader>
+                        <CardTitle className="flex items-center justify-between text-base">
+                          <span>条款分类</span>
+                          <Button variant="ghost" size="sm" onClick={() => {
+                            const allExpanded = expandedGroups.length === clauseTypes.length;
+                            setExpandedGroups(allExpanded ? [] : clauseTypes);
+                          }}>
+                            {expandedGroups.length === clauseTypes.length ? '全部收起' : '全部展开'}
+                          </Button>
+                        </CardTitle>
+                      </CardHeader>
+                      <CardContent className="p-0">
+                        <div className="space-y-1">
+                          {clauseTypes.map((typeDesc) => {
+                            const clausesInType = groupedClauses[typeDesc];
+                            return (
+                              <div key={typeDesc}>
+                                <button
+                                  onClick={() => {
+                                    const isExpanded = expandedGroups.includes(typeDesc);
+                                    if (isExpanded) {
+                                      setExpandedGroups(expandedGroups.filter(id => id !== typeDesc));
+                                    } else {
+                                      setExpandedGroups([...expandedGroups, typeDesc]);
+                                    }
+                                  }}
+                                  className="w-full flex items-center justify-between p-3 hover:bg-gray-50 border-b transition-colors"
+                                >
+                                  <div className="flex items-center space-x-2">
+                                    {expandedGroups.includes(typeDesc) ? (
+                                      <ChevronDown className="h-4 w-4" />
+                                    ) : (
+                                      <ChevronRightIcon className="h-4 w-4" />
+                                    )}
+                                    <span className="font-medium">{typeDesc}</span>
+                                  </div>
+                                  <Badge variant="outline" className="text-xs">
+                                    {clausesInType.length}
+                                  </Badge>
+                                </button>
+
+                                {expandedGroups.includes(typeDesc) && (
+                                  <div className="pl-6 space-y-1 animate-in slide-in-from-top-1 duration-150">
+                                    {clausesInType.map((clause) => (
+                                      <button
+                                        key={clause.id}
+                                        onClick={() => {
+                                          setSelectedClauseId(clause.id);
+                                          // 滚动到对应的条款详情
+                                          const element = document.getElementById(`clause-${clause.id}`);
+                                          if (element) {
+                                            element.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                                          }
+                                        }}
+                                        className={`w-full flex items-center justify-between p-2 hover:bg-gray-50 text-sm transition-colors ${
+                                          selectedClauseId === clause.id ? 'bg-blue-50 border-l-2 border-l-blue-500' : ''
+                                        }`}
+                                      >
+                                        <span>{clause.clauseTitle}</span>
+                                        {clause.isHighRisk && (
+                                          <Badge variant="destructive" className="text-xs">高风险</Badge>
+                                        )}
+                                      </button>
+                                    ))}
+                                  </div>
+                                )}
+                              </div>
+                            );
+                          })}
+                        </div>
+                      </CardContent>
+                    </Card>
+                  </div>
+
+                  {/* Right Content - Clause Detail */}
+                  <div className="col-span-8">
+                    {selectedClause ? (
+                      <Card id={`clause-${selectedClause.id}`}>
+                        <CardHeader>
+                          <div className="flex items-center justify-between">
+                            <div>
+                              <CardTitle className="text-base">{selectedClause.clauseTitle}</CardTitle>
+                              <p className="text-sm text-gray-600 mt-1">{selectedClause.clauseTypeDescription}</p>
+                            </div>
+                            <div className="flex items-center space-x-2">
+                              <Button
+                                variant="outline"
+                                size="sm"
+                                onClick={() => {
+                                  setEditingClause(selectedClause);
+                                  setIsEditDialogOpen(true);
+                                }}
+                              >
+                                <Edit2 className="h-4 w-4 mr-2" />
+                                编辑
+                              </Button>
+                              <Button
+                                variant="outline"
+                                size="sm"
+                                onClick={() => handleDeleteClause(selectedClause.id)}
+                              >
+                                <Trash2 className="h-4 w-4 mr-2" />
+                                删除
+                              </Button>
+                            </div>
+                          </div>
+                        </CardHeader>
+                        <CardContent className="space-y-4">
+                          <div>
+                            <Label>条款内容</Label>
+                            <div className="mt-2 p-4 bg-gray-50 rounded-lg border">
+                              <p className="text-sm whitespace-pre-wrap">{selectedClause.clauseContent}</p>
+                            </div>
+                          </div>
+
+                          <div className="grid grid-cols-3 gap-4">
+                            <div>
+                              <Label>风险等级</Label>
+                              <div className="mt-2">
+                                <Badge className={
+                                  selectedClause.riskLevel === 'HIGH' ? 'bg-red-100 text-red-800' :
+                                    selectedClause.riskLevel === 'MEDIUM' ? 'bg-yellow-100 text-yellow-800' :
+                                      'bg-green-100 text-green-800'
+                                }>
+                                  {selectedClause.riskLevelDescription}
+                                </Badge>
+                              </div>
+                            </div>
+                            <div>
+                              <Label>置信度</Label>
+                              <div className="mt-2">
+                                <span className="text-sm">{(selectedClause.confidenceScore * 100).toFixed(1)}%</span>
+                              </div>
+                            </div>
+                            <div>
+                              <Label>创建时间</Label>
+                              <div className="mt-2">
+                                <span className="text-sm">{new Date(selectedClause.createdTime).toLocaleString()}</span>
+                              </div>
+                            </div>
+                          </div>
+
+                          <div>
+                            <Label>位置信息</Label>
+                            <div className="mt-2">
+                              <span className="text-sm text-gray-600">{selectedClause.clausePosition}</span>
+                            </div>
+                          </div>
+
+                          {selectedClause.hasRisk && selectedClause.riskFactors && (
+                            <div>
+                              <Label>风险因素</Label>
+                              <div className="mt-2 p-4 bg-red-50 rounded-lg border border-red-200">
+                                <p className="text-sm text-red-800">{JSON.stringify(selectedClause.riskFactors)}</p>
+                              </div>
+                            </div>
+                          )}
+                        </CardContent>
+                      </Card>
+                    ) : (
+                      <Card>
+                        <CardContent className="p-12 text-center">
+                          <FileText className="h-12 w-12 mx-auto text-gray-400 mb-4" />
+                          <p className="text-gray-500">请从左侧选择一个条款查看详情</p>
+                        </CardContent>
+                      </Card>
+                    )}
+                  </div>
+                </div>
+
+                <Card className="border-green-200 bg-green-50">
+                  <CardContent className="p-4">
+                    <div className="flex items-center space-x-2">
+                      <CheckCircle className="h-5 w-5 text-green-600" />
+                      <span className="font-medium text-green-800">条款抽取完成</span>
+                    </div>
+                    <p className="text-green-700 mt-1 text-sm">
+                      共抽取 {clauses.length} 项条款，
+                      跳过审查 0 项
+                    </p>
+                  </CardContent>
+                </Card>
+
+                {errors.clauses && (
+                  <div className="p-3 bg-red-50 border border-red-200 rounded-lg">
+                    <div className="flex items-center space-x-2">
+                      <AlertCircle className="h-4 w-4 text-red-600" />
+                      <p className="text-red-700 text-sm">{errors.clauses}</p>
+                    </div>
+                  </div>
+                )}
+              </>
+            )}
+
+            <ClauseEditDialog
+              clause={editingClause}
+              isOpen={isEditDialogOpen}
+              onClose={() => {
+                setIsEditDialogOpen(false);
+                setEditingClause(null);
+              }}
+              onSave={handleUpdateClause}
+            />
           </div>
         );
 
