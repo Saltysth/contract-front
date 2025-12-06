@@ -8,53 +8,198 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '.
 import { Badge } from './ui/badge';
 import { Progress } from './ui/progress';
 import { StatusBadge, RiskBadge } from './StatusBadge';
-import { 
-  Search, 
-  Filter, 
-  Eye, 
-  FileText, 
+import {
+  Search,
+  Filter,
+  Eye,
+  FileText,
   Plus,
   Clock,
   Calendar,
-  AlertTriangle
+  AlertTriangle,
+  Edit
 } from 'lucide-react';
 // API调用: 引入任务管理相关API函数
-import { getTasks, Task } from '../services/api';
+import {
+  getTasks,
+  Task,
+  getContractTypesForTaskList,
+  getTaskStatuses,
+  getTaskHistory,
+  ContractTypeResponse,
+  TaskStatusResponse,
+  TaskHistoryResponse,
+  TaskHistoryItem
+} from '../services/api';
 
 export function TaskList() {
   // API集成: 任务列表状态管理
-  const [tasks, setTasks] = useState<Task[]>([]);
+  const [tasks, setTasks] = useState<TaskHistoryItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [searchQuery, setSearchQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState('all');
   const [typeFilter, setTypeFilter] = useState('all');
   const [searchParams] = useSearchParams();
 
-  // API调用: 组件挂载时获取任务列表
+  // 新增：合同类型和任务状态数据
+  const [contractTypes, setContractTypes] = useState<string[]>([]);
+  const [taskStatuses, setTaskStatuses] = useState<Array<{ value: string; label: string; description?: string }>>([]);
+  const [contractTypesLoading, setContractTypesLoading] = useState(false);
+  const [taskStatusesLoading, setTaskStatusesLoading] = useState(false);
+  const [apiAverageDuration, setApiAverageDuration] = useState<number>(0);
+  const [contractTypeMapping, setContractTypeMapping] = useState<Array<{ value: string; label: string }>>([]);
+
+  // API调用: 组件挂载时获取合同类型、任务状态和任务历史
   useEffect(() => {
-    const fetchTasks = async () => {
+    const initializeData = async () => {
       try {
+        setLoading(true);
+
         // 从URL参数获取过滤条件
         const status = searchParams.get('status');
+        const contractType = searchParams.get('contractType');
         if (status && status !== 'all') {
           setStatusFilter(status);
         }
-        
-        const data = await getTasks({
-          status: status || undefined,
-          limit: 50
-        });
-        setTasks(data);
+        if (contractType && contractType !== 'all') {
+          setTypeFilter(contractType);
+        }
+
+        // 并行调用三个API
+        const [contractTypesResponse, taskStatusesResponse, taskHistoryResponse] = await Promise.all([
+          getContractTypesForTaskList(),
+          getTaskStatuses(),
+          getTaskHistory({
+            page: 0,
+            size: 50,
+            status: status && status !== 'all' ? status : undefined,
+            contractType: contractType && contractType !== 'all' ? contractType : undefined
+          })
+        ]);
+
+        // 设置合同类型数据 - 使用英文值，中文显示
+        const contractTypeMapping = [
+          { value: 'FULL_REVIEW', label: '全面审查' },
+          { value: 'CLASSIFICATION', label: '分类审查' },
+          { value: 'PARTIAL_REVIEW', label: '部分审查' }
+        ];
+        // 提取值用于筛选
+        const contractTypes = contractTypeMapping.map(type => type.value);
+        setContractTypes(contractTypes);
+        setContractTypeMapping(contractTypeMapping);
+
+        // 设置任务状态数据 - 使用英文状态值，中文显示
+        // 任务实际状态（英文）到中文显示的映射
+        const statusMapping = [
+          { value: 'PENDING', label: '待执行' },
+          { value: 'RUNNING', label: '执行中' },
+          { value: 'COMPLETED', label: '已完成' },
+          { value: 'FAILED', label: '执行失败' },
+          { value: 'CANCELLED', label: '已取消' }
+        ];
+        setTaskStatuses(statusMapping);
+
+        // 设置任务历史数据 - 转换API响应为组件需要的格式
+        if (taskHistoryResponse.tasks) {
+          const adaptedTasks = taskHistoryResponse.tasks.map(task => {
+            // 计算单个任务的持续时间（分钟）
+            const duration = task.completedAt
+              ? Math.round((new Date(task.completedAt).getTime() - new Date(task.startTime).getTime()) / (1000 * 60))
+              : 0;
+
+            return {
+              id: task.taskId,
+              contractTitle: task.taskName.replace('Contract Review Task - ', ''),
+              contractType: task.contractType,
+              status: task.status,
+              progress: task.progressDetail?.progress || parseInt(task.progress) || 0,
+              completedClauses: Math.floor(((task.progressDetail?.progress || parseInt(task.progress) || 0) / 100) * 20),
+              totalClauses: 20,
+              riskLevel: 'medium', // 默认值，可以根据需要调整
+              duration: duration,
+              createdAt: task.createdTime,
+              completedAt: task.completedAt,
+              fileUuid: task.fileUuid || '', // 使用API返回的fileUuid
+              contractId: task.contractId,
+              isDraft: task.configuration?.isDraft || false // 添加isDraft字段
+            };
+          });
+          setTasks(adaptedTasks);
+
+          // 存储API返回的平均时长（如果有的话）
+          if (taskHistoryResponse.statistics?.averageDuration) {
+            setApiAverageDuration(taskHistoryResponse.statistics.averageDuration);
+          }
+        }
+
       } catch (error) {
-        console.error('获取任务列表失败:', error);
+        console.error('获取数据失败:', error);
         // TODO: 在生产环境中应该显示错误提示
       } finally {
         setLoading(false);
       }
     };
 
-    fetchTasks();
+    initializeData();
   }, [searchParams]);
+
+  // 当筛选条件变化时重新获取任务历史
+  useEffect(() => {
+    const fetchFilteredTasks = async () => {
+      try {
+        setLoading(true);
+
+        const params: any = {
+          page: 0,
+          size: 50
+        };
+
+        if (statusFilter && statusFilter !== 'all') {
+          params.status = statusFilter;
+        }
+        if (typeFilter && typeFilter !== 'all') {
+          params.contractType = typeFilter;
+        }
+
+        const taskHistoryResponse = await getTaskHistory(params);
+        if (taskHistoryResponse.tasks) {
+          const adaptedTasks = taskHistoryResponse.tasks.map(task => {
+            // 计算单个任务的持续时间（分钟）
+            const duration = task.completedAt
+              ? Math.round((new Date(task.completedAt).getTime() - new Date(task.startTime).getTime()) / (1000 * 60))
+              : 0;
+
+            return {
+              id: task.taskId,
+              contractTitle: task.taskName.replace('Contract Review Task - ', ''),
+              contractType: task.contractType,
+              status: task.status,
+              progress: task.progressDetail?.progress || parseInt(task.progress) || 0,
+              completedClauses: Math.floor(((task.progressDetail?.progress || parseInt(task.progress) || 0) / 100) * 20),
+              totalClauses: 20,
+              riskLevel: 'medium',
+              duration: duration,
+              createdAt: task.createdTime,
+              completedAt: task.completedAt,
+              fileUuid: task.fileUuid || '', // 使用API返回的fileUuid
+              contractId: task.contractId,
+              isDraft: task.configuration?.isDraft || false // 添加isDraft字段
+            };
+          });
+          setTasks(adaptedTasks);
+        }
+      } catch (error) {
+        console.error('获取筛选后的任务列表失败:', error);
+      } finally {
+        setLoading(false);
+      }
+    };
+
+    // 避免初始化时的重复调用
+    if (tasks.length > 0 || statusFilter !== 'all' || typeFilter !== 'all') {
+      fetchFilteredTasks();
+    }
+  }, [statusFilter, typeFilter]);
 
   if (loading) {
     return (
@@ -67,14 +212,13 @@ export function TaskList() {
     );
   }
 
+  // 前端搜索过滤（仅在客户端搜索，不影响后端分页）
   const filteredTasks = tasks.filter(task => {
-    const matchesSearch = searchQuery === '' || 
+    const matchesSearch = searchQuery === '' ||
       task.contractTitle.toLowerCase().includes(searchQuery.toLowerCase()) ||
       task.contractType.toLowerCase().includes(searchQuery.toLowerCase());
-    const matchesStatus = statusFilter === 'all' || task.status === statusFilter;
-    const matchesType = typeFilter === 'all' || task.contractType === typeFilter;
-    
-    return matchesSearch && matchesStatus && matchesType;
+
+    return matchesSearch; // status和type的过滤已经在后端API中处理了
   });
 
   const formatTime = (dateString: string) => {
@@ -86,12 +230,30 @@ export function TaskList() {
     });
   };
 
+  // 获取合同类型的中文显示
+  const getContractTypeLabel = (type: string) => {
+    const mapping = contractTypeMapping.find(item => item.value === type);
+    return mapping ? mapping.label : type;
+  };
+
+  // 构建编辑任务URL
+  const buildEditTaskUrl = (task: any) => {
+    const params = new URLSearchParams();
+    params.append('taskId', task.id);
+    params.append('contractTitle', task.taskName);
+    params.append('contractType', task.contractType);
+    if (task.fileUuid) {
+      params.append('fileUuid', task.fileUuid);
+    }
+    params.append('isDraft', 'true');
+
+    return `/contracts/new?${params.toString()}`;
+  };
+
   const formatDuration = (minutes: number | null) => {
     if (!minutes) return '-';
     return `${minutes}分钟`;
   };
-
-  const contractTypes = Array.from(new Set(tasks.map(task => task.contractType)));
 
   return (
     <div className="max-w-7xl mx-auto px-6 py-8 space-y-6">
@@ -131,21 +293,21 @@ export function TaskList() {
               <div>
                 <p className="text-sm text-gray-600">已完成</p>
                 <p className="text-2xl font-semibold text-green-600">
-                  {tasks.filter(t => t.status === 'succeeded').length}
+                  {tasks.filter(t => t.status === 'COMPLETED').length}
                 </p>
               </div>
               <Calendar className="h-8 w-8 text-green-400" />
             </div>
           </CardContent>
         </Card>
-        
+
         <Card>
           <CardContent className="p-4">
             <div className="flex items-center justify-between">
               <div>
                 <p className="text-sm text-gray-600">执行中</p>
                 <p className="text-2xl font-semibold text-blue-600">
-                  {tasks.filter(t => t.status === 'running').length}
+                  {tasks.filter(t => t.status === 'RUNNING').length}
                 </p>
               </div>
               <Clock className="h-8 w-8 text-blue-400" />
@@ -159,10 +321,18 @@ export function TaskList() {
               <div>
                 <p className="text-sm text-gray-600">平均时长</p>
                 <p className="text-2xl font-semibold">
-                  {Math.round(
-                    tasks.filter(t => t.duration).reduce((sum, t) => sum + (t.duration || 0), 0) / 
-                    tasks.filter(t => t.duration).length
-                  )}分钟
+                  {apiAverageDuration > 0
+                    ? `${apiAverageDuration}分钟`
+                    : (() => {
+                        const tasksWithDuration = tasks.filter(t => t.duration);
+                        if (tasksWithDuration.length === 0) return '0分钟';
+                        const avgDuration = Math.round(
+                          tasksWithDuration.reduce((sum, t) => sum + (t.duration || 0), 0) /
+                          tasksWithDuration.length
+                        );
+                        return `${avgDuration}分钟`;
+                      })()
+                  }
                 </p>
               </div>
               <Clock className="h-8 w-8 text-gray-400" />
@@ -196,21 +366,20 @@ export function TaskList() {
               </SelectTrigger>
               <SelectContent>
                 <SelectItem value="all">全部状态</SelectItem>
-                <SelectItem value="succeeded">已完成</SelectItem>
-                <SelectItem value="running">执行中</SelectItem>
-                <SelectItem value="failed">失败</SelectItem>
-                <SelectItem value="pending">待开始</SelectItem>
+                {taskStatuses.map(status => (
+                  <SelectItem key={status.value} value={status.value}>{status.label}</SelectItem>
+                ))}
               </SelectContent>
             </Select>
-            
+
             <Select value={typeFilter} onValueChange={setTypeFilter}>
               <SelectTrigger className="w-40">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
                 <SelectItem value="all">全部类型</SelectItem>
-                {contractTypes.map(type => (
-                  <SelectItem key={type} value={type}>{type}</SelectItem>
+                {contractTypeMapping.map(type => (
+                  <SelectItem key={type.value} value={type.value}>{type.label}</SelectItem>
                 ))}
               </SelectContent>
             </Select>
@@ -238,10 +407,10 @@ export function TaskList() {
                       <div className="font-medium">{task.contractTitle}</div>
                     </TableCell>
                     <TableCell>
-                      <div className="text-sm">{task.contractType}</div>
+                      <div className="text-sm">{getContractTypeLabel(task.contractType)}</div>
                     </TableCell>
                     <TableCell>
-                      <StatusBadge status={task.status as any} />
+                      <StatusBadge status={task.status} />
                     </TableCell>
                     <TableCell>
                       <div className="space-y-1">
@@ -256,7 +425,7 @@ export function TaskList() {
                     </TableCell>
                     <TableCell>
                       {task.riskLevel ? (
-                        <RiskBadge riskLevel={task.riskLevel as any} />
+                        <RiskBadge riskLevel={task.riskLevel} />
                       ) : (
                         <span className="text-sm text-gray-400">-</span>
                       )}
@@ -273,14 +442,25 @@ export function TaskList() {
                     </TableCell>
                     <TableCell>
                       <div className="flex items-center space-x-1">
-                        <Button variant="ghost" size="sm" asChild>
-                          <Link to={`/tasks/${task.id}`}>
-                            <Eye className="h-4 w-4" />
-                          </Link>
-                        </Button>
-                        {task.status === 'succeeded' && (
+                        {/* 根据isDraft显示不同的按钮 */}
+                        {task.isDraft ? (
                           <Button variant="ghost" size="sm" asChild>
-                            <Link to={`/reports/${task.id}`}>
+                            <Link to={buildEditTaskUrl(task)} title="编辑草稿">
+                              <Edit className="h-4 w-4" />
+                            </Link>
+                          </Button>
+                        ) : (
+                          <Button variant="ghost" size="sm" asChild>
+                            <Link to={`/tasks/${task.id}`} title="查看详情">
+                              <Eye className="h-4 w-4" />
+                            </Link>
+                          </Button>
+                        )}
+
+                        {/* 已完成的任务显示报告按钮 */}
+                        {task.status === 'COMPLETED' && !task.isDraft && (
+                          <Button variant="ghost" size="sm" asChild>
+                            <Link to={`/reports/${task.id}`} title="查看报告">
                               <FileText className="h-4 w-4" />
                             </Link>
                           </Button>

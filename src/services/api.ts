@@ -122,6 +122,8 @@ export interface Task {
   riskLevel?: 'high' | 'medium' | 'low';
   clauseCount?: number;
   riskCount?: number;
+  fileUuid?: string;
+  isDraft?: boolean;
 }
 
 export interface TaskDetail extends Task {
@@ -934,6 +936,121 @@ export async function getReviewLog(request: OperationLogQueryRequest): Promise<A
   }
 
   return http.post<ApiResponseListOperationLogDTO>('http://49.234.23.207:9090/cm/api/v1/operation-logs/clause-extraction/query', request);
+}
+
+// ==================== 合同类型和任务状态API ====================
+
+// 合同类型接口
+export interface ContractTypeResponse {
+  code: number;
+  message: string;
+  data: string[];
+  timestamp: number;
+}
+
+// 任务状态接口 - 实际API返回的是字符串数组
+export interface TaskStatusResponse {
+  code?: number;
+  message?: string;
+  data: string[];
+  timestamp?: number;
+}
+
+// 任务历史接口请求参数
+export interface TaskHistoryRequest {
+  page?: number;
+  size?: number;
+  status?: string;
+  contractType?: string;
+  startDate?: string;
+  endDate?: string;
+}
+
+// 任务历史响应项 - 根据实际API返回格式调整
+export interface TaskHistoryItem {
+  taskId: string;
+  contractId: number;
+  fileUuid?: string;
+  taskName: string;
+  contractType: string;
+  status: string;
+  currentStage?: string;
+  progress: string;
+  progressDetail?: {
+    currentStage: string;
+    progress: number;
+    completed: boolean;
+  };
+  errorMessage?: string;
+  configuration?: {
+    retryPolicy?: {
+      maxRetries: number;
+      retryIntervalMs: number;
+      retryCount: number;
+      exponentialBackoff: boolean;
+      backoffMultiplier: number;
+      maxRetryIntervalMs: number;
+    };
+    timeoutSeconds?: number;
+    priority?: number;
+    isDraft?: boolean;
+    customSettings?: Record<string, any>;
+  };
+  startTime: string;
+  completedAt?: string;
+  createdTime: string;
+}
+
+// 任务历史响应 - 根据实际API返回格式调整
+export interface TaskHistoryResponse {
+  statistics?: {
+    totalTasks: number;
+    completedTasks: number;
+    runningTasks: number;
+    averageDuration: number;
+  };
+  tasks: TaskHistoryItem[];
+  total: number;
+  pageNum: number;
+  pageSize: number;
+  totalPages: number;
+}
+
+/**
+ * 获取合同类型列表
+ * @returns Promise<ContractTypeResponse> 合同类型响应
+ */
+export async function getContractTypesForTaskList(): Promise<ContractTypeResponse> {
+  return http.get<ContractTypeResponse>('http://49.234.23.207:9090/cm/api/v1/contracts/contract-types');
+}
+
+/**
+ * 获取任务状态列表
+ * @returns Promise<TaskStatusResponse> 任务状态响应
+ */
+export async function getTaskStatuses(): Promise<TaskStatusResponse> {
+  return http.get<TaskStatusResponse>('http://49.234.23.207:9090/cre/api/v1/tasks/statuses');
+}
+
+/**
+ * 获取任务历史列表
+ * @param params 查询参数
+ * @returns Promise<TaskHistoryResponse> 任务历史响应
+ */
+export async function getTaskHistory(params?: TaskHistoryRequest): Promise<TaskHistoryResponse> {
+  const query = new URLSearchParams();
+  if (params) {
+    Object.entries(params).forEach(([key, value]) => {
+      if (value !== undefined && value !== null && value !== '') {
+        query.append(key, value.toString());
+      }
+    });
+  }
+
+  const queryString = query.toString();
+  const url = `http://49.234.23.207:9090/cre/api/v1/contract-review/tasks${queryString ? `?${queryString}` : ''}`;
+
+  return http.get<TaskHistoryResponse>(url);
 }
 
 // ==================== 合同审查任务相关API ====================

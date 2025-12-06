@@ -30,7 +30,8 @@ export const API_CONFIG = {
 
   PREFIX_MANAGEMENT: '/cm/api/v1',
   PREFIX_FILE_STORAGE: '/cfs/api/v1',
-  PREFIX_REVIEW_ENGINE: '/cre/api/v1'
+  PREFIX_REVIEW_ENGINE: '/cre/api/v1',
+  PREFIX_CONTRACT_MANAGEMENT: '/contract-management/api/v1',
 };
 
 /**

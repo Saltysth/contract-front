@@ -1,5 +1,5 @@
-import React, { useState, useRef } from 'react';
-import { useNavigate } from 'react-router-dom';
+import React, { useState, useRef, useEffect } from 'react';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { Card, CardContent, CardHeader, CardTitle } from './ui/card';
 import { Button } from './ui/button';
 import { Input } from './ui/input';
@@ -142,6 +142,7 @@ const stepTitles = [
 
 export function ContractWizard() {
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
   const [currentStep, setCurrentStep] = useState(1);
   const [isDraft, setIsDraft] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -187,6 +188,75 @@ export function ContractWizard() {
   });
 
   const fileInputRef = useRef<HTMLInputElement>(null);
+
+  // 处理草稿编辑模式
+  useEffect(() => {
+    const draftTaskId = searchParams.get('taskId');
+    const isDraftMode = searchParams.get('isDraft') === 'true';
+    const contractTitle = searchParams.get('contractTitle');
+    const contractType = searchParams.get('contractType');
+    const fileUuid = searchParams.get('fileUuid');
+
+    if (isDraftMode && draftTaskId) {
+      // 设置为草稿模式
+      setIsDraft(true);
+
+      // 填充表单数据
+      setFormData(prev => ({
+        ...prev,
+        currentTaskId: draftTaskId,
+        title: contractTitle || '',
+        contractType: contractType || '',
+        fileUuid: fileUuid || ''
+      }));
+
+      // 如果有fileUuid，查询文件信息并添加到文件列表
+      if (fileUuid) {
+        loadDraftFile(fileUuid);
+      }
+    }
+  }, [searchParams]);
+
+  // 加载草稿文件的函数
+  const loadDraftFile = async (fileUuid: string) => {
+    try {
+      const response = await queryFileByUuid(fileUuid);
+
+      // 处理API返回的数据格式
+      const fileInfo = response.success ? response.data : response;
+
+      if (!fileInfo) {
+        throw new Error('文件信息不存在');
+      }
+
+      // 添加到已上传文件列表
+      setFormData(prev => ({
+        ...prev,
+        files: [{
+          name: fileInfo.fileName || fileInfo.name,
+          size: fileInfo.fileSize || fileInfo.size,
+          type: fileInfo.fileType || fileInfo.type,
+          fileUuid: fileInfo.uuid || fileInfo.fileUuid
+        }],
+        fileUuid: fileInfo.uuid || fileInfo.fileUuid
+      }));
+
+      toast.success('已加载草稿文件信息');
+    } catch (error) {
+      console.error('加载草稿文件失败:', error);
+      toast.error('加载草稿文件失败');
+    }
+  };
+
+  // 删除草稿文件
+  const handleRemoveDraftFile = (index: number) => {
+    setFormData(prev => ({
+      ...prev,
+      files: prev.files.filter((_, i) => i !== index),
+      fileUuid: ''
+    }));
+    toast.success('已移除文件');
+  };
 
   const totalSteps = 6;
   const progress = (currentStep / totalSteps) * 100;
@@ -425,27 +495,42 @@ export function ContractWizard() {
                 />
                 <Upload className="h-12 w-12 text-gray-400 mx-auto mb-4" />
                 <div className="space-y-2">
-                  <p className="font-medium">点击上传或拖拽文件到此处</p>
-                  <p className="text-gray-500 text-sm">支持 PDF、Word 格式，单个文件不超过 20MB</p>
+                  <p className="font-medium">
+                    {isDraft ? '重新上传文件（可选）' : '点击上传或拖拽文件到此处'}
+                  </p>
+                  <p className="text-gray-500 text-sm">
+                    {isDraft
+                      ? '您可以重新上传文件来替换当前的草稿文件'
+                      : '支持 PDF、Word 格式，单个文件不超过 20MB'
+                    }
+                  </p>
                 </div>
-                <Button
-                  className="mt-4"
-                  variant="outline"
-                  onClick={() => fileInputRef.current?.click()}
-                  disabled={isSubmitting}
-                >
-                  {isSubmitting ? (
-                    <>
-                      <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-blue-600 mr-2"></div>
-                      上传中...
-                    </>
-                  ) : (
-                    <>
-                      <Upload className="h-4 w-4 mr-2" />
-                      选择文件
-                    </>
-                  )}
-                </Button>
+                {(!isDraft || formData.files.length === 0) && (
+                  <Button
+                    className="mt-4"
+                    variant="outline"
+                    onClick={() => fileInputRef.current?.click()}
+                    disabled={isSubmitting}
+                  >
+                    {isSubmitting ? (
+                      <>
+                        <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-blue-600 mr-2"></div>
+                        上传中...
+                      </>
+                    ) : (
+                      <>
+                        <Upload className="h-4 w-4 mr-2" />
+                        选择文件
+                      </>
+                    )}
+                  </Button>
+                )}
+
+                {isDraft && formData.files.length > 0 && (
+                  <div className="mt-4 text-sm text-gray-600">
+                    <p>已有文件上传，如需更换请先删除当前文件</p>
+                  </div>
+                )}
               </div>
 
               {/* File List */}
@@ -482,7 +567,17 @@ export function ContractWizard() {
                             </p>
                           </div>
                         </div>
-                        {formData.fileUuid && (
+                        {isDraft ? (
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            onClick={() => handleRemoveDraftFile(index)}
+                            disabled={isSubmitting}
+                            className="text-red-600 hover:text-red-700 hover:bg-red-50"
+                          >
+                            <Trash2 className="h-4 w-4" />
+                          </Button>
+                        ) : formData.fileUuid && (
                           <Badge variant="outline" className="text-green-600">
                             任务已创建
                           </Badge>
@@ -1503,7 +1598,9 @@ export function ContractWizard() {
         <div className="max-w-6xl mx-auto px-6 py-4">
           <div className="flex items-center justify-between">
             <div>
-              <h1 className="text-2xl font-medium">创建合同审查任务</h1>
+              <h1 className="text-2xl font-medium">
+                {isDraft ? '编辑合同审查任务' : '创建合同审查任务'}
+              </h1>
               <p className="text-gray-600 text-sm mt-1">
                 步骤 {currentStep} / {totalSteps}: {stepTitles[currentStep - 1]}
               </p>
