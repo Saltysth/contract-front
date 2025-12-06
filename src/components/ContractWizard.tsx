@@ -6,12 +6,12 @@ import { Input } from './ui/input';
 import { Label } from './ui/label';
 import { Textarea } from './ui/textarea';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from './ui/select';
-import { Switch } from './ui/switch';
 import { Checkbox } from './ui/checkbox';
 import { Separator } from './ui/separator';
 import { Badge } from './ui/badge';
 import { Progress } from './ui/progress';
 import { RadioGroup, RadioGroupItem } from './ui/radio-group';
+import { Switch } from './ui/switch';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from './ui/table';
 import { ClauseEditDialog } from './ClauseEditDialog';
 import { toast } from "sonner@2.0.3";
@@ -28,6 +28,7 @@ import {
   getClauseById,
   updateClause,
   deleteClause,
+  getReviewRuleCategories,
   type FileUploadResponse,
   type FileInfoResponse,
   type ContractTaskDto,
@@ -35,8 +36,9 @@ import {
   type ContractReviewTaskUpdateRequest,
   type OperationLogQueryRequest,
   type ApiResponseListOperationLogDTO,
-  type ClauseDTO
-} from '../services/api';
+  type ClauseDTO,
+  type ReviewRuleCategory,
+  } from '../services/api';
 import { 
   Upload, 
   FileText, 
@@ -137,13 +139,13 @@ const clauseKinds = [
   }
 ];
 
-const reviewItems = [
-  { id: 'risk_assessment', name: '风险评估', description: '识别潜在法律和商业风险' },
-  { id: 'compliance_check', name: '合规检查', description: '检查是否符合相关法律法规' },
-  { id: 'terms_analysis', name: '条款分析', description: '分析关键条款的合理性' },
-  { id: 'precedent_comparison', name: '先例对比', description: '与类似合同条款对比' },
-  { id: 'completion_check', name: '完整性检查', description: '检查必要条款是否齐��' }
-];
+// const reviewItems = [
+//   { id: 'risk_assessment', name: '风险评估', description: '识别潜在法律和商业风险' },
+//   { id: 'compliance_check', name: '合规检查', description: '检查是否符合相关法律法规' },
+//   { id: 'terms_analysis', name: '条款分析', description: '分析关键条款的合理性' },
+//   { id: 'precedent_comparison', name: '先例对比', description: '与类似合同条款对比' },
+//   { id: 'completion_check', name: '完整性检查', description: '检查必要条款是否齐��' }
+// ];
 
 const rules = [
   { id: 'payment_terms_rule', name: '付款条款规则', description: '检查付款时间不超过90天', enabled: true, applicableKinds: ['payment', 'commercial'] },
@@ -155,10 +157,9 @@ const rules = [
 
 const stepTitles = [
   '上传合同与附件',
-  '识别类型与基础信息', 
+  '识别类型与基础信息',
   '条款抽取与分类',
-  '选择审查项',
-  '规则与提示词（术语库）',
+  '选择审查项目与配置',
   '确认并创建任务'
 ];
 
@@ -181,6 +182,75 @@ export function ContractWizard() {
   const [editingClause, setEditingClause] = useState<ClauseDTO | null>(null);
   const [isEditDialogOpen, setIsEditDialogOpen] = useState(false);
 
+  // Review categories related state
+  const [reviewCategories, setReviewCategories] = useState<ReviewRuleCategory[]>([]);
+  const [isLoadingReviewCategories, setIsLoadingReviewCategories] = useState(false);
+
+  // Glossary enabled state
+  const [glossaryEnabled, setGlossaryEnabled] = useState(false);
+
+  // 加载审查规则分类的函数
+  const loadReviewCategories = async () => {
+    setIsLoadingReviewCategories(true);
+    try {
+      console.log('开始加载审查规则分类...');
+      const categoriesData = await getReviewRuleCategories();
+      console.log('API返回的数据:', categoriesData);
+
+      // HTTP客户端已经自动解析了response.data，所以我们直接得到的是数组
+      if (Array.isArray(categoriesData) && categoriesData.length > 0) {
+        console.log('设置分类数据:', categoriesData);
+        setReviewCategories(categoriesData);
+        // 如果还没有选择过审查项，默认全选
+        if (formData.selectedReviewItems.length === 0) {
+          const defaultSelectedItems = categoriesData.map((cat: ReviewRuleCategory) => cat.name);
+          setFormData(prev => ({
+            ...prev,
+            selectedReviewItems: defaultSelectedItems
+          }));
+        }
+      } else {
+        console.log('API返回数据为空或格式错误，使用默认数据');
+        toast.error('获取审查规则分类失败，使用默认数据');
+        // 使用默认数据
+        const defaultCategories = [
+          { name: 'RISK_ASSESSMENT', displayName: '风险评估', description: '识别潜在法律和商业风险' },
+          { name: 'COMPLIANCE_CHECK', displayName: '合规检查', description: '检查是否符合相关法律法规' },
+          { name: 'CLAUSE_ANALYSIS', displayName: '条款分析', description: '分析关键条款的合理性' },
+          { name: 'COMPLETENESS_CHECK', displayName: '完整性检查', description: '检查必要条款是否齐全' },
+          { name: 'PRECEDENT_COMPARISON', displayName: '先例对比', description: '与类似合同条款对比' }
+        ];
+        setReviewCategories(defaultCategories);
+        if (formData.selectedReviewItems.length === 0) {
+          setFormData(prev => ({
+            ...prev,
+            selectedReviewItems: defaultCategories.map(cat => cat.name)
+          }));
+        }
+      }
+    } catch (error) {
+      console.error('获取审查规则分类失败:', error);
+      toast.error('获取审查规则分类失败，使用默认数据');
+      // 使用默认数据作为后备
+      const defaultCategories = [
+        { name: 'RISK_ASSESSMENT', displayName: '风险评估', description: '识别潜在法律和商业风险' },
+        { name: 'COMPLIANCE_CHECK', displayName: '合规检查', description: '检查是否符合相关法律法规' },
+        { name: 'CLAUSE_ANALYSIS', displayName: '条款分析', description: '分析关键条款的合理性' },
+        { name: 'COMPLETENESS_CHECK', displayName: '完整性检查', description: '检查必要条款是否齐全' },
+        { name: 'PRECEDENT_COMPARISON', displayName: '先例对比', description: '与类似合同条款对比' }
+      ];
+      setReviewCategories(defaultCategories);
+      if (formData.selectedReviewItems.length === 0) {
+        setFormData(prev => ({
+          ...prev,
+          selectedReviewItems: defaultCategories.map(cat => cat.name)
+        }));
+      }
+    } finally {
+      setIsLoadingReviewCategories(false);
+    }
+  };
+
   const [formData, setFormData] = useState({
     // Step 1: Upload
     files: [] as {name: string, size: number, type: string, fileUuid?: string}[],
@@ -202,8 +272,8 @@ export function ContractWizard() {
     // Step 3: Clause Extraction
     extractedClauses: clauseKinds,
 
-    // Step 4: Review Items
-    selectedReviewItems: reviewItems.map(item => item.id),
+    // Step 4: Review Items - 将动态加载并初始化
+    selectedReviewItems: [],
 
     // Step 5: Rules and Prompts
     enabledRules: rules.filter(r => r.enabled).map(r => r.id),
@@ -392,7 +462,14 @@ export function ContractWizard() {
     }
   }, [currentStep, formData.contractId]);
 
-  const totalSteps = 6;
+  // 加载审查规则分类（第四步）
+  useEffect(() => {
+    if (currentStep === 4) {
+      loadReviewCategories();
+    }
+  }, [currentStep]);
+
+  const totalSteps = 5;
   const progress = (currentStep / totalSteps) * 100;
 
   const validateStep = (step: number) => {
@@ -1301,47 +1378,10 @@ export function ContractWizard() {
       case 4:
         return (
           <div className="space-y-6">
-            <div className="flex items-center justify-between">
-              <div>
-                <h3 className="text-2xl font-medium mb-2">选择审查项目</h3>
-                <p className="text-gray-600 text-sm">选择需要执行的审查项目，与第3步"跳过审查"状态保持同步</p>
-              </div>
-              <Button 
-                variant="ghost" 
-                size="sm"
-                onClick={() => setShowSkip(!showSkip)}
-                className="text-blue-600"
-              >
-                跳过此步骤
-              </Button>
+            <div>
+              <h3 className="text-2xl font-medium mb-2">选择审查项目与配置</h3>
+              <p className="text-gray-600 text-sm">选择需要执行的审查项目，并配置AI审查规则和提示词</p>
             </div>
-
-            {showSkip && (
-              <Card className="border-yellow-200 bg-yellow-50">
-                <CardContent className="p-4">
-                  <div className="flex items-center space-x-2">
-                    <Info className="h-5 w-5 text-yellow-600" />
-                    <span className="font-medium text-yellow-800">跳过提示</span>
-                  </div>
-                  <p className="text-yellow-700 mt-1 text-sm">
-                    跳过此步骤将默认"审查全部条款"，系统会自动执行所有审查项目
-                  </p>
-                  <div className="mt-3 flex space-x-2">
-                    <Button size="sm" onClick={() => {
-                      setReviewMode('all');
-                      setFormData({...formData, selectedReviewItems: reviewItems.map(i => i.id)});
-                      setCurrentStep(5);
-                      setShowSkip(false);
-                    }}>
-                      确认跳过
-                    </Button>
-                    <Button variant="outline" size="sm" onClick={() => setShowSkip(false)}>
-                      继续配置
-                    </Button>
-                  </div>
-                </CardContent>
-              </Card>
-            )}
 
             {/* Review Mode Selection */}
             <Card>
@@ -1349,14 +1389,14 @@ export function ContractWizard() {
                 <CardTitle className="text-base">审查模式</CardTitle>
               </CardHeader>
               <CardContent>
-                <RadioGroup 
-                  value={reviewMode} 
+                <RadioGroup
+                  value={reviewMode}
                   onValueChange={(value: any) => {
                     setReviewMode(value);
                     if (value === 'all') {
-                      setFormData({...formData, selectedReviewItems: reviewItems.map(i => i.id)});
+                      setFormData({...formData, selectedReviewItems: reviewCategories.map(c => c.name)});
                     } else if (value === 'partial') {
-                      setFormData({...formData, selectedReviewItems: ['risk_assessment', 'compliance_check', 'terms_analysis']});
+                      setFormData({...formData, selectedReviewItems: reviewCategories.slice(0, 3).map(c => c.name)});
                     }
                   }}
                   className="space-y-3"
@@ -1369,7 +1409,7 @@ export function ContractWizard() {
                     </Label>
                     <Badge variant="outline" className="text-green-600">推荐</Badge>
                   </div>
-                  
+
                   <div className="flex items-center space-x-3 p-3 border rounded-lg hover:bg-gray-50 transition-colors">
                     <RadioGroupItem value="partial" id="partial" />
                     <Label htmlFor="partial" className="flex-1 cursor-pointer">
@@ -1377,7 +1417,7 @@ export function ContractWizard() {
                       <div className="text-gray-500 text-sm">仅审查核心风险项目，适合常规合同</div>
                     </Label>
                   </div>
-                  
+
                   <div className="flex items-center space-x-3 p-3 border rounded-lg hover:bg-gray-50 transition-colors">
                     <RadioGroupItem value="custom" id="custom" />
                     <Label htmlFor="custom" className="flex-1 cursor-pointer">
@@ -1389,166 +1429,143 @@ export function ContractWizard() {
               </CardContent>
             </Card>
 
-            {/* Review Items */}
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              {reviewItems.map(item => (
-                <Card key={item.id} className={`cursor-pointer transition-all duration-200 ${
-                  formData.selectedReviewItems.includes(item.id) 
-                    ? 'border-blue-500 shadow-md' 
-                    : 'hover:shadow-md'
-                } ${reviewMode !== 'custom' ? 'opacity-75 pointer-events-none' : ''}`}>
-                  <CardContent className="p-4">
-                    <div className="flex items-start space-x-3">
-                      <Checkbox 
-                        checked={formData.selectedReviewItems.includes(item.id)}
-                        onCheckedChange={(checked) => {
-                          if (reviewMode === 'custom') {
-                            if (checked) {
-                              setFormData({
-                                ...formData, 
-                                selectedReviewItems: [...formData.selectedReviewItems, item.id]
-                              });
-                            } else {
-                              setFormData({
-                                ...formData,
-                                selectedReviewItems: formData.selectedReviewItems.filter(id => id !== item.id)
-                              });
-                            }
-                          }
+            {isLoadingReviewCategories ? (
+              <Card className="border-blue-200 bg-blue-50">
+                <CardContent className="p-4">
+                  <div className="flex items-center space-x-2">
+                    <Loader2 className="h-5 w-5 text-blue-600 animate-spin" />
+                    <span className="font-medium text-blue-800">正在加载审查规则分类...</span>
+                  </div>
+                </CardContent>
+              </Card>
+            ) : (
+              <>
+                {/* Review Rules Selection */}
+                <Card>
+                  <CardHeader>
+                    <CardTitle className="text-base">审查规则</CardTitle>
+                  </CardHeader>
+                  <CardContent>
+                    {/* System Built-in Rule */}
+                    <Card className={`cursor-pointer transition-all duration-200 mb-4 bg-gradient-to-r from-blue-50 to-indigo-50 border-blue-200`}>
+                      <CardContent
+                        className="p-4"
+                        onClick={() => {
+                          // 系统内置规则总是选中，不需要切换
                         }}
-                        disabled={reviewMode !== 'custom'}
-                      />
-                      <div className="flex-1">
-                        <h4 className="font-medium mb-1">{item.name}</h4>
-                        <p className="text-gray-600 text-sm">{item.description}</p>
-                      </div>
+                      >
+                        <div className="flex items-start space-x-3">
+                          <div className="mt-1">
+                            <div className="w-5 h-5 rounded-full bg-green-500 border-2 border-green-600 flex items-center justify-center">
+                              <svg className="w-3 h-3 text-white" fill="currentColor" viewBox="0 0 20 20">
+                                <path fillRule="evenodd" d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z" clipRule="evenodd" />
+                              </svg>
+                            </div>
+                          </div>
+                          <div className="flex-1">
+                            <div className="flex items-center space-x-2 mb-1">
+                              <h4 className="font-medium text-blue-900">系统内置审查规则</h4>
+                              <Badge variant="outline" className="text-green-600">默认启用</Badge>
+                            </div>
+                            <p className="text-gray-600 text-sm">系统内置的审查规则</p>
+                          </div>
+                        </div>
+                      </CardContent>
+                    </Card>
+
+                    {/* API Returned Categories */}
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                      {reviewCategories.map(category => (
+                        <Card
+                          key={category.name}
+                          className={`cursor-pointer transition-all duration-200 ${
+                            formData.selectedReviewItems.includes(category.name)
+                              ? 'border-blue-500 shadow-md bg-blue-50'
+                              : 'hover:shadow-md hover:border-blue-300'
+                          } ${reviewMode !== 'custom' ? 'opacity-75 pointer-events-none' : ''}`}
+                          onClick={() => {
+                            if (reviewMode === 'custom') {
+                              if (formData.selectedReviewItems.includes(category.name)) {
+                                setFormData({
+                                  ...formData,
+                                  selectedReviewItems: formData.selectedReviewItems.filter(id => id !== category.name)
+                                });
+                              } else {
+                                setFormData({
+                                  ...formData,
+                                  selectedReviewItems: [...formData.selectedReviewItems, category.name]
+                                });
+                              }
+                            }
+                          }}
+                        >
+                          <CardContent className="p-4">
+                            <div className="flex items-start space-x-3">
+                              <Checkbox
+                                checked={formData.selectedReviewItems.includes(category.name)}
+                                onCheckedChange={(checked) => {
+                                  if (reviewMode === 'custom') {
+                                    if (checked) {
+                                      setFormData({
+                                        ...formData,
+                                        selectedReviewItems: [...formData.selectedReviewItems, category.name]
+                                      });
+                                    } else {
+                                      setFormData({
+                                        ...formData,
+                                        selectedReviewItems: formData.selectedReviewItems.filter(id => id !== category.name)
+                                      });
+                                    }
+                                  }
+                                }}
+                                disabled={reviewMode !== 'custom'}
+                              />
+                              <div className="flex-1">
+                                <h4 className="font-medium mb-1">{category.displayName}</h4>
+                                <p className="text-gray-600 text-sm">{category.description}</p>
+                              </div>
+                            </div>
+                          </CardContent>
+                        </Card>
+                      ))}
                     </div>
                   </CardContent>
                 </Card>
-              ))}
-            </div>
 
-            {/* Summary */}
-            <Card className="bg-blue-50 border-blue-200">
-              <CardContent className="p-4">
-                <div className="flex items-center justify-between">
-                  <div>
-                    <h4 className="font-medium text-blue-900">审查配置同步</h4>
-                    <p className="text-blue-700 text-sm">
-                      已选择 {formData.selectedReviewItems.length} 个审查项目，
-                      将审查 {formData.extractedClauses.flatMap(g => g.children || []).filter(c => c.needExtraction && !c.skipReview).length} 个条款
-                    </p>
-                  </div>
-                  <Info className="h-5 w-5 text-blue-600" />
-                </div>
-              </CardContent>
-            </Card>
-
-            {/* Quick Actions */}
-            {reviewMode === 'custom' && (
-              <div className="flex items-center justify-between bg-gray-50 p-4 rounded-lg">
-                <div>
-                  <h4 className="font-medium">快速操作</h4>
-                  <p className="text-gray-600 text-sm">一键选择常用组合</p>
-                </div>
-                <div className="space-x-2">
-                  <Button 
-                    variant="outline" 
-                    size="sm"
-                    onClick={() => setFormData({...formData, selectedReviewItems: reviewItems.map(i => i.id)})}
-                  >
-                    全选
-                  </Button>
-                  <Button 
-                    variant="outline" 
-                    size="sm"
-                    onClick={() => setFormData({...formData, selectedReviewItems: []})}
-                  >
-                    清空
-                  </Button>
-                  <Button 
-                    variant="outline" 
-                    size="sm"
-                    onClick={() => setFormData({...formData, selectedReviewItems: ['risk_assessment', 'compliance_check', 'terms_analysis']})}
-                  >
-                    标准审查
-                  </Button>
-                </div>
-              </div>
-            )}
-
-            {errors.reviewItems && (
-              <div className="p-3 bg-red-50 border border-red-200 rounded-lg">
-                <div className="flex items-center space-x-2">
-                  <AlertCircle className="h-4 w-4 text-red-600" />
-                  <p className="text-red-700 text-sm">{errors.reviewItems}</p>
-                </div>
-              </div>
-            )}
-          </div>
-        );
-
-      case 5:
-        return (
-          <div className="space-y-6">
-            <div>
-              <h3 className="text-2xl font-medium mb-2">规则与提示词配置</h3>
-              <p className="text-gray-600 text-sm">配置审查使用的规则引擎和AI提示词，这些设置会影响审查的准确性和深度</p>
-            </div>
-
-            {/* Rules Section */}
-            <Card>
-              <CardHeader>
-                <CardTitle className="text-base">审查规则清单</CardTitle>
-              </CardHeader>
-              <CardContent>
-                <div className="space-y-4">
-                  {rules.map(rule => (
-                    <div key={rule.id} className="flex items-center justify-between p-4 border rounded-lg hover:bg-gray-50 transition-colors">
-                      <div className="flex items-center space-x-3">
-                        <Switch 
-                          checked={formData.enabledRules.includes(rule.id)}
-                          onCheckedChange={(checked) => {
-                            if (checked) {
-                              setFormData({
-                                ...formData,
-                                enabledRules: [...formData.enabledRules, rule.id]
-                              });
-                            } else {
-                              setFormData({
-                                ...formData,
-                                enabledRules: formData.enabledRules.filter(id => id !== rule.id)
-                              });
-                            }
-                          }}
-                        />
-                        <div className="flex-1">
-                          <div className="flex items-center space-x-2">
-                            <h5 className="font-medium">{rule.name}</h5>
-                            <Badge variant="outline" className="text-xs">系统</Badge>
-                            <div className="flex space-x-1">
-                              {rule.applicableKinds.map(kind => (
-                                <Badge key={kind} variant="secondary" className="text-xs">{kind}</Badge>
-                              ))}
-                            </div>
-                          </div>
-                          <p className="text-gray-600 mt-1 text-sm">{rule.description}</p>
-                        </div>
-                      </div>
-                      <Button variant="ghost" size="sm">
-                        查看说明
+                {/* Quick Actions */}
+                {reviewMode === 'custom' && (
+                  <div className="flex items-center justify-between bg-gray-50 p-4 rounded-lg">
+                    <div>
+                      <h4 className="font-medium">快速操作</h4>
+                      <p className="text-gray-600 text-sm">一键选择常用组合</p>
+                    </div>
+                    <div className="space-x-2">
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        onClick={() => setFormData({...formData, selectedReviewItems: reviewCategories.map(c => c.name)})}
+                      >
+                        全选分类
+                      </Button>
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        onClick={() => setFormData({...formData, selectedReviewItems: []})}
+                      >
+                        清空分类
+                      </Button>
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        onClick={() => setFormData({...formData, selectedReviewItems: reviewCategories.slice(0, 3).map(c => c.name)})}
+                      >
+                        标准分类
                       </Button>
                     </div>
-                  ))}
-                </div>
-                
-                <div className="mt-4 p-3 bg-blue-50 rounded-lg">
-                  <p className="text-blue-700 text-sm">
-                    <strong>注意：</strong> MVP版本仅支持系统内置规则，自定义规则功能将在后续版本中提供。
-                  </p>
-                </div>
-              </CardContent>
-            </Card>
+                  </div>
+                )}
+              </>
+            )}
 
             {/* Prompt Templates Section */}
             <Card>
@@ -1557,8 +1574,8 @@ export function ContractWizard() {
               </CardHeader>
               <CardContent>
                 <div className="space-y-4">
-                  <RadioGroup 
-                    value={formData.promptGroup} 
+                  <RadioGroup
+                    value={formData.promptGroup}
                     onValueChange={(value) => setFormData({...formData, promptGroup: value})}
                   >
                     <div className="flex items-center space-x-3 p-3 border rounded-lg hover:bg-gray-50 transition-colors">
@@ -1569,7 +1586,7 @@ export function ContractWizard() {
                       </Label>
                       <Badge variant="outline" className="text-green-600">推荐</Badge>
                     </div>
-                    
+
                     <div className="flex items-center space-x-3 p-3 border rounded-lg hover:bg-gray-50 transition-colors">
                       <RadioGroupItem value="strict" id="strict" />
                       <Label htmlFor="strict" className="flex-1 cursor-pointer">
@@ -1577,7 +1594,7 @@ export function ContractWizard() {
                         <div className="text-gray-500 text-sm">更严格的风险识别标准，适用于高风险合同</div>
                       </Label>
                     </div>
-                    
+
                     <div className="flex items-center space-x-3 p-3 border rounded-lg hover:bg-gray-50 transition-colors">
                       <RadioGroupItem value="efficient" id="efficient" />
                       <Label htmlFor="efficient" className="flex-1 cursor-pointer">
@@ -1586,25 +1603,6 @@ export function ContractWizard() {
                       </Label>
                     </div>
                   </RadioGroup>
-                </div>
-
-                {/* Template Preview */}
-                <div className="mt-6">
-                  <h5 className="font-medium mb-3">模板变量预览（只读）</h5>
-                  <div className="bg-gray-50 p-4 rounded-lg text-sm">
-                    <div className="space-y-2">
-                      <div><strong>合同类型:</strong> {contractTypes.find(t => t.id === formData.contractType)?.name || '未选择'}</div>
-                      <div><strong>行业领域:</strong> {industries.find(i => i.id === formData.industry)?.name || '通用行业'}</div>
-                      <div><strong>币种:</strong> {currencies.find(c => c.id === formData.currency)?.name || '人民币'}</div>
-                      <div><strong>启用规则数:</strong> {formData.enabledRules.length} 条</div>
-                    </div>
-                    <div className="mt-3 pt-3 border-t border-gray-300">
-                      <p className="text-gray-600 italic">
-                        "作为专业的合同审查专家，请根据{formData.promptGroup === 'standard' ? '标准' : formData.promptGroup === 'strict' ? '严格' : '效率'}审查标准，
-                        分析以上{contractTypes.find(t => t.id === formData.contractType)?.name || '合同'}条款..."
-                      </p>
-                    </div>
-                  </div>
                 </div>
               </CardContent>
             </Card>
@@ -1623,58 +1621,73 @@ export function ContractWizard() {
                       包含：法律条文库、行业术语库、判例参考库
                     </div>
                   </div>
-                  <Switch 
-                    checked={formData.glossaryEnabled}
-                    onCheckedChange={(checked) => setFormData({...formData, glossaryEnabled: checked})}
-                  />
+                  <div className="relative group">
+                    <Switch
+                      checked={glossaryEnabled}
+                      onCheckedChange={(checked) => setGlossaryEnabled(checked)}
+                      disabled
+                      className="cursor-not-allowed"
+                    />
+                    <div className="absolute bottom-full right-0 mb-2 px-3 py-1 bg-gray-900 text-white text-xs rounded opacity-0 group-hover:opacity-100 transition-opacity duration-200 whitespace-nowrap pointer-events-none z-50">
+                      Demo暂不支持，敬请期待
+                      <div className="absolute top-full right-3 -mt-1 w-2 h-2 bg-gray-900 transform rotate-45"></div>
+                    </div>
+                  </div>
                 </div>
               </CardContent>
             </Card>
 
-            {/* Configuration Summary */}
-            <Card className="bg-green-50 border-green-200">
-              <CardContent className="p-4">
-                <div className="flex items-center space-x-2">
-                  <CheckCircle className="h-5 w-5 text-green-600" />
-                  <span className="font-medium text-green-800">配置预检通过</span>
-                </div>
-                <div className="mt-2 text-green-700 grid grid-cols-2 gap-4 text-sm">
-                  <div>启用规则: {formData.enabledRules.length} 条</div>
-                  <div>提示词模板: {formData.promptGroup === 'standard' ? '标准模板' : formData.promptGroup === 'strict' ? '严格模板' : '效率模板'}</div>
-                  <div>术语库: {formData.glossaryEnabled ? '已启用' : '已禁用'}</div>
-                  <div>预计耗时: 10-15分钟</div>
-                </div>
-              </CardContent>
-            </Card>
-
-            {(errors.rules || errors.promptGroup) && (
+            {errors.reviewItems && (
               <div className="p-3 bg-red-50 border border-red-200 rounded-lg">
-                <div className="space-y-1">
-                  {errors.rules && (
-                    <div className="flex items-center space-x-2">
-                      <AlertCircle className="h-4 w-4 text-red-600" />
-                      <p className="text-red-700 text-sm">{errors.rules}</p>
-                    </div>
-                  )}
-                  {errors.promptGroup && (
-                    <div className="flex items-center space-x-2">
-                      <AlertCircle className="h-4 w-4 text-red-600" />
-                      <p className="text-red-700 text-sm">{errors.promptGroup}</p>
-                    </div>
-                  )}
+                <div className="flex items-center space-x-2">
+                  <AlertCircle className="h-4 w-4 text-red-600" />
+                  <p className="text-red-700 text-sm">{errors.reviewItems}</p>
                 </div>
               </div>
             )}
           </div>
         );
 
-      case 6:
+      case 5:
         return (
           <div className="space-y-6">
             <div>
               <h3 className="text-2xl font-medium mb-2">确认并创建任务</h3>
               <p className="text-gray-600 text-sm">请确认配置信息无误后创建审查任务</p>
             </div>
+
+            {/* Selected Review Rules Description */}
+            <Card className="bg-blue-50 border-blue-200">
+              <CardHeader>
+                <CardTitle className="text-base">已选审查规则说明</CardTitle>
+              </CardHeader>
+              <CardContent>
+                <div className="space-y-3">
+                  {/* System Built-in Rule */}
+                  <div className="p-3 bg-white rounded-lg border border-green-200">
+                    <div className="flex items-center space-x-2 mb-1">
+                      <h5 className="font-medium text-blue-900">系统内置审查规则</h5>
+                      <Badge variant="outline" className="text-green-600">默认启用</Badge>
+                    </div>
+                    <p className="text-gray-600 text-sm">系统内置的审查规则</p>
+                  </div>
+
+                  {/* Selected Categories */}
+                  {formData.selectedReviewItems.map(selectedItem => {
+                    const category = reviewCategories.find(cat => cat.name === selectedItem);
+                    return category ? (
+                      <div key={selectedItem} className="p-3 bg-white rounded-lg border">
+                        <div className="flex items-center space-x-2 mb-1">
+                          <h5 className="font-medium text-blue-900">{category.displayName}</h5>
+                          <Badge variant="outline" className="text-blue-600">已选择</Badge>
+                        </div>
+                        <p className="text-gray-600 text-sm">{category.description}</p>
+                      </div>
+                    ) : null;
+                  })}
+                </div>
+              </CardContent>
+            </Card>
 
             {/* Contract Overview */}
             <Card>
@@ -1755,17 +1768,17 @@ export function ContractWizard() {
                   <div>
                     <span className="text-gray-600">提示词组：</span>
                     <span className="font-medium">
-                      {formData.promptGroup === 'standard' ? '标准模板' : 
+                      {formData.promptGroup === 'standard' ? '标准模板' :
                        formData.promptGroup === 'strict' ? '严格模板' : '效率模板'}
                     </span>
                   </div>
                   <div>
                     <span className="text-gray-600">术语库：</span>
-                    <span className="font-medium">{formData.glossaryEnabled ? '已启用' : '已禁用'}</span>
+                    <span className="font-medium">{glossaryEnabled ? '已启用' : '已禁用'}</span>
                   </div>
                   <div>
-                    <span className="text-gray-600">审查项目：</span>
-                    <span className="font-medium">{formData.selectedReviewItems.length} 项</span>
+                    <span className="text-gray-600">审查规则：</span>
+                    <span className="font-medium">{formData.selectedReviewItems.length + 1} 项</span>
                   </div>
                 </div>
               </CardContent>

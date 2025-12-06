@@ -1259,6 +1259,25 @@ export async function getSystemConfig(): Promise<{
 // ==================== 审查规则管理相关API ====================
 
 /**
+ * 审查规则分类类型定义
+ */
+export interface ReviewRuleCategory {
+  name: string;
+  displayName: string;
+  description: string;
+}
+
+/**
+ * 审查规则分类响应类型
+ */
+export interface ReviewRuleCategoriesResponse {
+  code: number;
+  message: string;
+  data: ReviewRuleCategory[];
+  timestamp: number;
+}
+
+/**
  * 审查规则类型定义
  */
 export interface ReviewRule {
@@ -1427,6 +1446,16 @@ export async function toggleReviewRuleStatus(id: number, enabled: boolean): Prom
     auth: true
   });
   return true;
+}
+
+/**
+ * 获取所有审查规则分类
+ * @returns Promise<ReviewRuleCategory[]> 审查规则分类数组
+ */
+export async function getReviewRuleCategories(): Promise<ReviewRuleCategory[]> {
+  return http.get<ReviewRuleCategory[]>('/cm/api/v1/review-rules/categories', {
+    auth: true
+  });
 }
 
 /**
