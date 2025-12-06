@@ -166,7 +166,7 @@ export function Dashboard() {
                   <div key={task.id} className="border rounded-lg p-4 hover:bg-gray-50 transition-colors">
                     <div className="flex items-center justify-between mb-3">
                       <div>
-                        <h4 className="font-medium text-gray-900">{task.contractTitle}</h4>
+                        <h4 className="font-medium text-gray-900">{task.taskName}</h4>
                         <div className="flex items-center space-x-2 mt-1">
                           <Badge variant="outline" className="text-xs">{task.type}</Badge>
                           <span className="text-gray-500 text-sm">

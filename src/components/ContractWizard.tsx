@@ -53,12 +53,24 @@ import {
 
 const contractTypes = [
   { id: 'purchase', name: '采购合同', description: '货物或服务采购相关合同', industry: 'general' },
+  { id: 'sales', name: '销售合同', description: '产品或服务销售相关合同', industry: 'general' },
   { id: 'service', name: '服务合同', description: '服务提供或外包相关合同', industry: 'general' },
   { id: 'lease', name: '租赁合同', description: '房屋、设备等租赁合同', industry: 'real_estate' },
   { id: 'employment', name: '劳动合同', description: '员工雇佣相关合同', industry: 'hr' },
   { id: 'partnership', name: '合作协议', description: '商业合作伙伴关系协议', industry: 'general' },
   { id: 'other', name: '其他', description: '自定义合同类型', industry: 'general' }
 ];
+
+// API返回的合同类型与前端类型的映射
+const contractTypeMapping: Record<string, string> = {
+  'PURCHASE': 'purchase',
+  'SALES': 'sales',
+  'SERVICE': 'service',
+  'LEASE': 'lease',
+  'EMPLOYMENT': 'employment',
+  'PARTNERSHIP': 'partnership',
+  'OTHER': 'other'
+};
 
 const industries = [
   { id: 'general', name: '通用行业' },
@@ -193,7 +205,7 @@ export function ContractWizard() {
   useEffect(() => {
     const draftTaskId = searchParams.get('taskId');
     const isDraftMode = searchParams.get('isDraft') === 'true';
-    const contractTitle = searchParams.get('contractTitle');
+    const contractTitle = searchParams.get('taskName');
     const contractType = searchParams.get('contractType');
     const fileUuid = searchParams.get('fileUuid');
 
@@ -403,7 +415,7 @@ export function ContractWizard() {
                 contractId: contractId,
                 resourceType: '合同' // 使用ResourceType枚举的中文描述
               });
-              reviewLogsData = logResponse.data;
+              reviewLogsData = logResponse.data || [];
             }
           } catch (error) {
             console.warn('获取合同信息失败:', error);
@@ -412,14 +424,17 @@ export function ContractWizard() {
           }
 
           // 更新状态
-          const finalContractType = classificationData?.contractType || 'purchase';
+          // 将API返回的contractType映射为前端对应的类型
+          const apiContractType = classificationData?.contractType || 'OTHER';
+          const mappedContractType = contractTypeMapping[apiContractType] || 'other';
+
           setFormData(prev => ({
             ...prev,
             contractId: contractId,
-            contractType: finalContractType,
-            detectedType: finalContractType,
+            contractType: mappedContractType,
+            detectedType: mappedContractType,
             recognitionConfidence: classificationData?.confidence || (Math.random() * 0.3 + 0.7),
-            reviewLogs: reviewLogsData
+            reviewLogs: reviewLogsData || []
           }));
 
           setIsSubmitting(false);
@@ -688,6 +703,7 @@ export function ContractWizard() {
                     系统识别这是一份 <strong>
                       {contractTypes.find(t => t.id === formData.detectedType)?.name || '合同'}
                     </strong>，{formData.detectedType === 'purchase' ? '涉及软件产品采购，包含标准的付款、交付和责任条款。' :
+                       formData.detectedType === 'sales' ? '涉及产品或服务销售相关条款。' :
                        formData.detectedType === 'service' ? '包含服务提供或外包相关条款。' :
                        formData.detectedType === 'employment' ? '涉及员工雇佣相关条款。' :
                        formData.detectedType === 'lease' ? '涉及房屋、设备等租赁条款。' :
@@ -782,9 +798,9 @@ export function ContractWizard() {
                 <CardTitle className="text-base">识别日志</CardTitle>
               </CardHeader>
               <CardContent>
-                {formData.reviewLogs.length > 0 ? (
+                {(formData.reviewLogs || []).length > 0 ? (
                   <div className="space-y-2 text-sm">
-                    {formData.reviewLogs.map((log, index) => (
+                    {(formData.reviewLogs || []).map((log, index) => (
                       <div key={index} className="flex items-center space-x-2">
                         <div className={`w-2 h-2 rounded-full ${
                           log.result === '成功' ? 'bg-green-500' :

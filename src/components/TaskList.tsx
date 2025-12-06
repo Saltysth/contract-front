@@ -212,10 +212,10 @@ export function TaskList() {
     );
   }
 
-  // 前端搜索过滤（仅在客户端搜索，不影响后端分页）
+  // TODO 改成后端，目前为前端搜索过滤（仅在客户端搜索，不影响后端分页）
   const filteredTasks = tasks.filter(task => {
     const matchesSearch = searchQuery === '' ||
-      task.contractTitle.toLowerCase().includes(searchQuery.toLowerCase()) ||
+      task.taskName.toLowerCase().includes(searchQuery.toLowerCase()) ||
       task.contractType.toLowerCase().includes(searchQuery.toLowerCase());
 
     return matchesSearch; // status和type的过滤已经在后端API中处理了
@@ -239,6 +239,7 @@ export function TaskList() {
   // 构建编辑任务URL
   const buildEditTaskUrl = (task: any) => {
     const params = new URLSearchParams();
+    console.log(task)
     params.append('taskId', task.id);
     params.append('contractTitle', task.taskName);
     params.append('contractType', task.contractType);
@@ -404,7 +405,7 @@ export function TaskList() {
                 {filteredTasks.map((task) => (
                   <TableRow key={task.id}>
                     <TableCell>
-                      <div className="font-medium">{task.contractTitle}</div>
+                      <div className="font-medium">{task.taskName}</div>
                     </TableCell>
                     <TableCell>
                       <div className="text-sm">{getContractTypeLabel(task.contractType)}</div>

@@ -51,7 +51,14 @@ export interface ContractClassificationResponse {
   contractType: string;
   contractTypeDisplayName: string;
   confidence: number;
+  classificationMethod: string;
+  analyzedContent: any;
+  fileType: string;
+  classificationTime: string;
   success: boolean;
+  errorMessage: string;
+  fileProcessingStatus: string;
+  extendedProperties: any;
 }
 
 // 操作日志相关类型
@@ -112,6 +119,7 @@ export interface Contract {
 export interface Task {
   id: string;
   contractId: string;
+  taskName: string;
   contractTitle: string;
   type: string;
   contractType: string;
@@ -868,30 +876,10 @@ export async function getDashboardStats(timeRange?: '7d' | '30d' | '90d'): Promi
  * @returns Promise<ContractClassificationResponse> 合同分类信息
  */
 export async function getContractClassification(contractId: number): Promise<ContractClassificationResponse> {
-  if (API_CONFIG.USE_MOCK) {
-    // 模拟分类延迟
-    await new Promise(resolve => setTimeout(resolve, 800));
-
-    const types = [
-      { code: 'PURCHASE', displayName: '采购合同' },
-      { code: 'SALES', displayName: '销售合同' },
-      { code: 'SERVICE', displayName: '服务合同' },
-      { code: 'EMPLOYMENT', displayName: '劳动合同' },
-      { code: 'LEASE', displayName: '租赁合同' }
-    ];
-
-    const randomType = types[Math.floor(Math.random() * types.length)];
-
-    return {
-      contractId,
-      contractType: randomType.code,
-      contractTypeDisplayName: randomType.displayName,
-      confidence: Math.random() * 0.3 + 0.7, // 0.7-1.0的置信度
-      success: true
-    };
-  }
-
-  return http.get<ContractClassificationResponse>(`http://49.234.23.207:9090/cm/api/v1/contracts/classification/${contractId}`);
+  // 直接调用真实API
+  return http.get<ContractClassificationResponse>(`/cm/api/v1/contracts/classification/${contractId}`, {
+    auth: true
+  });
 }
 
 // ==================== 操作日志相关API ====================
