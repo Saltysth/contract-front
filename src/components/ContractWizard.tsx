@@ -20,6 +20,7 @@ import {
   queryFileByUuid,
   createContractReviewTask,
   updateContractReviewTask,
+  updateContractReviewTaskFull,
   getContractReviewTask,
   getContractClassification,
   getReviewLog,
@@ -31,6 +32,7 @@ import {
   type FileInfoResponse,
   type ContractTaskDto,
   type ContractClassificationResponse,
+  type ContractReviewTaskUpdateRequest,
   type OperationLogQueryRequest,
   type ApiResponseListOperationLogDTO,
   type ClauseDTO
@@ -619,15 +621,87 @@ export function ContractWizard() {
     setErrors({});
   };
 
+  // 保存草稿功能
+  const handleSaveDraft = async () => {
+    if (!formData.currentTaskId) {
+      toast.error('请先上传文件');
+      return;
+    }
+
+    if (!formData.title.trim()) {
+      toast.error('合同标题为必填项');
+      return;
+    }
+
+    setIsSubmitting(true);
+
+    try {
+      // 构建请求数据
+      const requestData: ContractReviewTaskUpdateRequest = {
+        contractTitle: formData.title,
+        priority: 5,
+        timeoutMinutes: 30,
+        maxRetries: 3,
+        retryIntervalSeconds: 60,
+        contractId: formData.contractId || 0,
+        fileUuid: formData.fileUuid,
+        reviewType: 'FULL_REVIEW',
+        contractType: formData.contractType.toUpperCase() || 'OTHER',
+        contractStatus: 'DRAFT',
+        promptTemplate: 'STANDARD',
+        enableTerminology: formData.glossaryEnabled,
+        customSelectedReviewTypes: formData.selectedReviewItems,
+        reviewRules: formData.enabledRules.join(','),
+        businessTags: formData.businessTags.join('、'),
+        industry: industries.find(i => i.id === formData.industry)?.name || '通用行业',
+        currency: currencies.find(c => c.id === formData.currency)?.name || '人民币'
+      };
+
+      await updateContractReviewTaskFull(parseInt(formData.currentTaskId), requestData);
+
+      toast.success('草稿保存成功');
+    } catch (error: any) {
+      console.error('保存草稿失败:', error);
+      toast.error(error.message || '保存草稿失败，请重试');
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
   const handleSubmit = async () => {
     if (!validateStep(currentStep)) return;
-    
+
     setIsSubmitting(true);
-    
+
     try {
+      // 首先保存为ACTIVE状态
+      if (formData.currentTaskId) {
+        const requestData: ContractReviewTaskUpdateRequest = {
+          contractTitle: formData.title,
+          priority: 5,
+          timeoutMinutes: 30,
+          maxRetries: 3,
+          retryIntervalSeconds: 60,
+          contractId: formData.contractId || 0,
+          fileUuid: formData.fileUuid,
+          reviewType: 'FULL_REVIEW',
+          contractType: formData.contractType.toUpperCase() || 'OTHER',
+          contractStatus: 'ACTIVE', // 创建任务时设为ACTIVE
+          promptTemplate: 'STANDARD',
+          enableTerminology: formData.glossaryEnabled,
+          customSelectedReviewTypes: formData.selectedReviewItems,
+          reviewRules: formData.enabledRules.join(','),
+          businessTags: formData.businessTags.join('、'),
+          industry: industries.find(i => i.id === formData.industry)?.name || '通用行业',
+          currency: currencies.find(c => c.id === formData.currency)?.name || '人民币'
+        };
+
+        await updateContractReviewTaskFull(parseInt(formData.currentTaskId), requestData);
+      }
+
       const taskId = 'task-' + Date.now();
       await new Promise(resolve => setTimeout(resolve, 2000));
-      
+
       toast.success('审查任务已创建，正在执行中...');
       navigate(`/tasks/${taskId}`);
     } catch (error) {
@@ -1754,18 +1828,14 @@ export function ContractWizard() {
               </p>
             </div>
             <div className="flex items-center space-x-2">
-              <Button 
-                variant="outline" 
-                size="sm" 
-                onClick={async () => {
-                  setIsDraft(true);
-                  toast.success('草稿已保存');
-                  setTimeout(() => setIsDraft(false), 1000);
-                }}
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={handleSaveDraft}
                 disabled={isSubmitting}
               >
                 <Save className="h-4 w-4 mr-2" />
-                {isDraft ? '保存中...' : '保存草稿'}
+                {isSubmitting ? '保存中...' : '保存草稿'}
               </Button>
               <Button variant="ghost" size="sm" onClick={() => navigate('/')}>
                 <X className="h-4 w-4 mr-2" />
@@ -1843,11 +1913,7 @@ export function ContractWizard() {
               {currentStep > 1 && currentStep < totalSteps && (
                 <Button
                   variant="ghost"
-                  onClick={async () => {
-                    setIsDraft(true);
-                    toast.success('草稿已保存');
-                    setTimeout(() => setIsDraft(false), 1000);
-                  }}
+                  onClick={handleSaveDraft}
                   disabled={isSubmitting}
                 >
                   仅保存草稿

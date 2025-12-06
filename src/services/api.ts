@@ -1120,6 +1120,27 @@ export async function createContractReviewTask(request: ContractReviewCreateRequ
   return http.post<ContractTaskDto>(`${API_CONFIG.BASE_URL}${API_CONFIG.PREFIX_REVIEW_ENGINE}/contract-review/tasks`, request);
 }
 
+// 合同审查任务更新请求类型
+export interface ContractReviewTaskUpdateRequest {
+  contractTitle: string;
+  priority: number;
+  timeoutMinutes: number;
+  maxRetries: number;
+  retryIntervalSeconds: number;
+  contractId: number;
+  fileUuid: string;
+  reviewType: string;
+  contractType: string;
+  contractStatus: 'DRAFT' | 'ACTIVE';
+  promptTemplate: string;
+  enableTerminology: boolean;
+  customSelectedReviewTypes: string[];
+  reviewRules: string;
+  businessTags: string;
+  industry: string;
+  currency: string;
+}
+
 /**
  * 更新合同审查任务
  * @param contractTaskId 任务ID
@@ -1134,6 +1155,29 @@ export async function updateContractReviewTask(contractTaskId: number, request: 
     return {
       id: contractTaskId.toString(),
       status: 'PENDING',
+      fileUuid: request.fileUuid,
+      contractId: request.contractId,
+      createdTime: new Date().toISOString()
+    };
+  }
+
+  return http.put<ContractTaskDto>(`http://49.234.23.207:9090/cre/api/v1/contract-review/tasks/${contractTaskId}`, request);
+}
+
+/**
+ * 更新合同审查任务（完整版）
+ * @param contractTaskId 任务ID
+ * @param request 更新请求参数
+ * @returns Promise<ContractTaskDto> 更新后的任务
+ */
+export async function updateContractReviewTaskFull(contractTaskId: number, request: ContractReviewTaskUpdateRequest): Promise<ContractTaskDto> {
+  if (API_CONFIG.USE_MOCK) {
+    // 模拟更新延迟
+    await new Promise(resolve => setTimeout(resolve, 1000));
+
+    return {
+      id: contractTaskId.toString(),
+      status: request.contractStatus === 'DRAFT' ? 'DRAFT' : 'PENDING',
       fileUuid: request.fileUuid,
       contractId: request.contractId,
       createdTime: new Date().toISOString()
