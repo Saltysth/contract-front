@@ -239,8 +239,11 @@ export function TaskList() {
   // 构建编辑任务URL
   const buildEditTaskUrl = (task: any) => {
     const params = new URLSearchParams();
-    console.log(task)
-    params.append('taskId', task.id);
+    console.log('构建编辑URL - 任务数据:', task);
+
+    // 修正：使用 taskId 而不是 id
+    params.append('taskId', task.taskId || task.id);
+    // 直接使用后端返回的原始 taskName 值，不做任何修改
     params.append('contractTitle', task.taskName);
     params.append('contractType', task.contractType);
     if (task.fileUuid) {
@@ -248,7 +251,9 @@ export function TaskList() {
     }
     params.append('isDraft', 'true');
 
-    return `/contracts/new?${params.toString()}`;
+    const url = `/contracts/new?${params.toString()}`;
+    console.log('生成的URL:', url);
+    return url;
   };
 
   const formatDuration = (minutes: number | null) => {

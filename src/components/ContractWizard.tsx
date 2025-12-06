@@ -203,9 +203,16 @@ export function ContractWizard() {
 
   // 处理草稿编辑模式
   useEffect(() => {
+    // 打印所有 searchParams 内容
+    console.log('=== searchParams 内容 ===');
+    searchParams.forEach((value, key) => {
+      console.log(`${key}: ${value}`);
+    });
+    console.log('========================');
+
     const draftTaskId = searchParams.get('taskId');
     const isDraftMode = searchParams.get('isDraft') === 'true';
-    const contractTitle = searchParams.get('taskName');
+    const contractTitle = searchParams.get('contractTitle');
     const contractType = searchParams.get('contractType');
     const fileUuid = searchParams.get('fileUuid');
 
@@ -351,7 +358,6 @@ export function ContractWizard() {
         needPreview: true
       });
 
-      console.log(uploadResponse)
       // 创建审查任务
       const contractTitle = file.name.replace(/\.[^/.]+$/, ''); // 去掉文件扩展名作为合同标题
       const taskResponse = await createContractReviewTask({
