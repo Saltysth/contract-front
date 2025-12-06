@@ -26,7 +26,8 @@ import {
   type FileInfoResponse,
   type ContractTaskDto,
   type ContractClassificationResponse,
-  type OperationLogQueryRequest
+  type OperationLogQueryRequest,
+  type ApiResponseListOperationLogDTO
 } from '../services/api';
 import { 
   Upload, 
@@ -180,6 +181,7 @@ export function ContractWizard() {
     recognitionConfidence: 0,
     contractId: 0, // 合同ID
     reviewLogs: [] as any[], // 审查日志
+    clauseExtractionLogs: [] as any[], // 条款抽取日志
 
     // Step 3: Clause Extraction
     extractedClauses: clauseKinds,
@@ -204,11 +206,11 @@ export function ContractWizard() {
   // 处理草稿编辑模式
   useEffect(() => {
     // 打印所有 searchParams 内容
-    console.log('=== searchParams 内容 ===');
-    searchParams.forEach((value, key) => {
-      console.log(`${key}: ${value}`);
-    });
-    console.log('========================');
+    // console.log('=== searchParams 内容 ===');
+    // searchParams.forEach((value, key) => {
+    //   console.log(`${key}: ${value}`);
+    // });
+    // console.log('========================');
 
     const draftTaskId = searchParams.get('taskId');
     const isDraftMode = searchParams.get('isDraft') === 'true';
@@ -412,19 +414,47 @@ export function ContractWizard() {
             // 这里我们可以通过任务ID来获取对应的合同ID
             const taskData = await getContractReviewTask(parseInt(formData.currentTaskId));
             contractId = taskData.contractId || Math.floor(Math.random() * 1000);
+            console.log("taskData:", taskData);
+            console.log("获取到的contractId:", contractId);
+            console.log("currentTaskId:", formData.currentTaskId);
 
             if (contractId > 0) {
               classificationData = await getContractClassification(contractId);
 
-              // 获取审查日志
+              // 获取条款抽取日志
               const logResponse = await getReviewLog({
                 contractId: contractId,
-                resourceType: '合同' // 使用ResourceType枚举的中文描述
+                resourceType: '条款抽取'
               });
-              reviewLogsData = logResponse.data || [];
+              console.log("logResponse 类型:", typeof logResponse)
+              console.log("logResponse 是否为数组:", Array.isArray(logResponse))
+              console.log("logResponse 内容:", logResponse)
+
+              // 检查 logResponse 是否直接是数组
+              if (Array.isArray(logResponse)) {
+                // 按时间正序排序（最早的时间在前）
+                reviewLogsData = logResponse.sort((a, b) => {
+                  const timeA = new Date(a.createdTime).getTime();
+                  const timeB = new Date(b.createdTime).getTime();
+                  return timeA - timeB; // 正序：早的在前
+                });
+                console.log("直接使用 logResponse 数组（已按时间正序排序）:", reviewLogsData)
+              } else if (logResponse && Array.isArray(logResponse.data)) {
+                // 按时间正序排序（最早的时间在前）
+                reviewLogsData = logResponse.data.sort((a, b) => {
+                  const timeA = new Date(a.createdTime).getTime();
+                  const timeB = new Date(b.createdTime).getTime();
+                  return timeA - timeB; // 正序：早的在前
+                });
+                console.log("使用 logResponse.data 数组（已按时间正序排序）:", reviewLogsData)
+              } else {
+                reviewLogsData = [];
+                console.log("未找到有效数据，使用空数组")
+              }
             }
           } catch (error) {
-            console.warn('获取合同信息失败:', error);
+            console.error('获取合同信息失败:', error);
+            console.error('错误详情:', JSON.stringify(error));
             // 如果获取失败，使用模拟数据
             contractId = Math.floor(Math.random() * 1000);
           }
@@ -434,14 +464,21 @@ export function ContractWizard() {
           const apiContractType = classificationData?.contractType || 'OTHER';
           const mappedContractType = contractTypeMapping[apiContractType] || 'other';
 
-          setFormData(prev => ({
-            ...prev,
-            contractId: contractId,
-            contractType: mappedContractType,
-            detectedType: mappedContractType,
-            recognitionConfidence: classificationData?.confidence || (Math.random() * 0.3 + 0.7),
-            reviewLogs: reviewLogsData || []
-          }));
+          console.log("抽取日志：" + JSON.stringify(reviewLogsData))
+          console.log("contractId: " + contractId)
+          setFormData(prev => {
+            const newData = {
+              ...prev,
+              contractId: contractId,
+              contractType: mappedContractType,
+              detectedType: mappedContractType,
+              recognitionConfidence: classificationData?.confidence || (Math.random() * 0.3 + 0.7),
+              reviewLogs: [], // 清空原来的审查日志
+              clauseExtractionLogs: reviewLogsData || [] // 将获取到的条款抽取日志存储到clauseExtractionLogs
+            };
+            console.log("设置后的clauseExtractionLogs:", JSON.stringify(newData.clauseExtractionLogs));
+            return newData;
+          });
 
           setIsSubmitting(false);
         } catch (error: any) {
@@ -804,40 +841,25 @@ export function ContractWizard() {
                 <CardTitle className="text-base">识别日志</CardTitle>
               </CardHeader>
               <CardContent>
-                {(formData.reviewLogs || []).length > 0 ? (
+                {/* 只显示条款抽取日志 */}
+                {(() => {
+                  console.log("渲染时clauseExtractionLogs:", JSON.stringify(formData.clauseExtractionLogs));
+                  console.log("clauseExtractionLogs长度:", formData.clauseExtractionLogs?.length);
+                  return null;
+                })()}
+                {(formData.clauseExtractionLogs && formData.clauseExtractionLogs.length > 0) ? (
                   <div className="space-y-2 text-sm">
-                    {(formData.reviewLogs || []).map((log, index) => (
-                      <div key={index} className="flex items-center space-x-2">
-                        <div className={`w-2 h-2 rounded-full ${
-                          log.result === '成功' ? 'bg-green-500' :
-                          log.result === '失败' ? 'bg-red-500' : 'bg-yellow-500'
-                        }`}></div>
+                    {formData.clauseExtractionLogs.map((log, index) => (
+                      <div key={`clause-${index}`} className="flex items-center space-x-2">
+                        <div className="w-2 h-2 bg-green-500 rounded-full"></div>
                         <span className="text-gray-600">{log.description}</span>
-                        {log.result && (
-                          <span className={`text-xs ${
-                            log.result === '成功' ? 'text-green-600' :
-                            log.result === '失败' ? 'text-red-600' : 'text-yellow-600'
-                          }`}>
-                            ({log.result})
-                          </span>
-                        )}
+                        <span className="text-xs text-gray-400 ml-auto">{log.createdTime}</span>
                       </div>
                     ))}
                   </div>
                 ) : (
-                  <div className="space-y-2 text-sm">
-                    <div className="flex items-center space-x-2">
-                      <div className="w-2 h-2 bg-green-500 rounded-full"></div>
-                      <span className="text-gray-600">文件上传完成</span>
-                    </div>
-                    <div className="flex items-center space-x-2">
-                      <div className="w-2 h-2 bg-green-500 rounded-full"></div>
-                      <span className="text-gray-600">审查任务创建成功</span>
-                    </div>
-                    <div className="flex items-center space-x-2">
-                      <div className="w-2 h-2 bg-blue-500 rounded-full animate-pulse"></div>
-                      <span className="text-gray-600">等待合同类型识别...</span>
-                    </div>
+                  <div className="text-center text-gray-500 text-sm py-4">
+                    暂无日志
                   </div>
                 )}
               </CardContent>

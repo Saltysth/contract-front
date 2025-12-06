@@ -926,6 +926,60 @@ export async function getReviewLog(request: OperationLogQueryRequest): Promise<A
   return http.post<ApiResponseListOperationLogDTO>('http://49.234.23.207:9090/cm/api/v1/operation-logs/clause-extraction/query', request);
 }
 
+/**
+ * 查询条款抽取日志
+ * @param contractId 合同ID（可选）
+ * @param extractionId 抽取ID（可选）
+ * @returns Promise<ApiResponseListOperationLogDTO> 条款抽取日志列表
+ */
+export async function getClauseExtractionLog(params: { contractId?: number; extractionId?: number }): Promise<ApiResponseListOperationLogDTO> {
+  if (API_CONFIG.USE_MOCK) {
+    // 模拟查询延迟
+    await new Promise(resolve => setTimeout(resolve, 500));
+
+    const mockLogs: OperationLogDTO[] = [
+      {
+        resourceType: '条款抽取',
+        description: '条款抽取任务完成',
+        result: '成功抽取10个条款，文档质量：high，置信度0.92',
+        createdTime: '2025-12-03 14:34:42'
+      },
+      {
+        resourceType: '条款抽取',
+        description: '开始条款抽取任务',
+        result: 'IN_PROGRESS',
+        createdTime: '2025-12-03 14:32:37'
+      }
+    ];
+
+    // 按时间排序（最新的在前）
+    mockLogs.sort((a, b) => new Date(b.createdTime).getTime() - new Date(a.createdTime).getTime());
+
+    return {
+      code: 200,
+      message: 'success',
+      data: mockLogs,
+      timestamp: 1764997179180
+    };
+  }
+
+  // 构建请求参数
+  const request: OperationLogQueryRequest = {
+    resourceType: '条款抽取'
+  };
+
+  // 如果提供了contractId，使用contractId
+  if (params.contractId) {
+    request.contractId = params.contractId;
+  }
+  // 如果提供了extractionId，使用extractionId
+  else if (params.extractionId) {
+    request.extractionId = params.extractionId;
+  }
+
+  return http.post<ApiResponseListOperationLogDTO>('http://49.234.23.207:9090/cm/api/v1/operation-logs/clause-extraction/query', request);
+}
+
 // ==================== 合同类型和任务状态API ====================
 
 // 合同类型接口
