@@ -14,6 +14,7 @@ import { RadioGroup, RadioGroupItem } from './ui/radio-group';
 import { Switch } from './ui/switch';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from './ui/table';
 import { ClauseEditDialog } from './ClauseEditDialog';
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from './ui/tooltip';
 import { toast } from "sonner@2.0.3";
 import {
   uploadFileByUuid,
@@ -1621,18 +1622,21 @@ export function ContractWizard() {
                       包含：法律条文库、行业术语库、判例参考库
                     </div>
                   </div>
-                  <div className="relative group">
-                    <Switch
-                      checked={glossaryEnabled}
-                      onCheckedChange={(checked) => setGlossaryEnabled(checked)}
-                      disabled
-                      className="cursor-not-allowed"
-                    />
-                    <div className="absolute bottom-full right-0 mb-2 px-3 py-1 bg-gray-900 text-white text-xs rounded opacity-0 group-hover:opacity-100 transition-opacity duration-200 whitespace-nowrap pointer-events-none z-50">
-                      Demo暂不支持，敬请期待
-                      <div className="absolute top-full right-3 -mt-1 w-2 h-2 bg-gray-900 transform rotate-45"></div>
-                    </div>
-                  </div>
+                  <Tooltip>
+                    <TooltipTrigger asChild>
+                      <div>
+                        <Switch
+                          checked={glossaryEnabled}
+                          onCheckedChange={(checked) => setGlossaryEnabled(checked)}
+                          disabled
+                          className="cursor-not-allowed"
+                        />
+                      </div>
+                    </TooltipTrigger>
+                    <TooltipContent>
+                      <p>Demo暂不支持，敬请期待</p>
+                    </TooltipContent>
+                  </Tooltip>
                 </div>
               </CardContent>
             </Card>
@@ -1827,7 +1831,8 @@ export function ContractWizard() {
   };
 
   return (
-    <div className="min-h-screen bg-gray-50">
+    <TooltipProvider delayDuration={0}>
+      <div className="min-h-screen bg-gray-50">
       {/* Fixed Header */}
       <div className="bg-white border-b border-gray-200 sticky top-0 z-10">
         <div className="max-w-6xl mx-auto px-6 py-4">
@@ -1967,6 +1972,7 @@ export function ContractWizard() {
           </div>
         </div>
       </div>
-    </div>
+      </div>
+    </TooltipProvider>
   );
 }
