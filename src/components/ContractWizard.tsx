@@ -148,7 +148,10 @@ const clauseKinds = [
 //   { id: 'completion_check', name: '完整性检查', description: '检查必要条款是否齐��' }
 // ];
 
-const rules = [
+// @deprecated 硬编码的审查规则已弃用，请使用后端API获取规则配置
+// TODO: 移除此硬编码规则，应该从后端API动态获取审查规则
+// 参考: getReviewRules() API 函数
+const rules_DEPRECATED = [
   { id: 'payment_terms_rule', name: '付款条款规则', description: '检查付款时间不超过90天', enabled: true, applicableKinds: ['payment', 'commercial'] },
   { id: 'liability_cap_rule', name: '责任上限规则', description: '验证责任上限条款设置', enabled: true, applicableKinds: ['liability', 'legal'] },
   { id: 'termination_notice_rule', name: '终止通知规则', description: '确保终止通知期不少于30天', enabled: true, applicableKinds: ['termination', 'legal'] },
@@ -276,8 +279,8 @@ export function ContractWizard() {
     // Step 4: Review Items - 将动态加载并初始化
     selectedReviewItems: [],
 
-    // Step 5: Rules and Prompts
-    enabledRules: rules.filter(r => r.enabled).map(r => r.id),
+    // Step 5: Rules and Prompts - 现在基于用户选择的分类动态生成
+    enabledRules: [], // 将基于 selectedReviewItems 动态生成
     promptGroup: 'standard',
     glossaryEnabled: true,
 
@@ -425,19 +428,28 @@ export function ContractWizard() {
     try {
       await deleteClause(clauseId);
 
-      // 更新本地状态
-      setClauses(prev => prev.filter(c => c.id !== clauseId));
+      // 先更新本地状态，立即反映删除效果
+      setClauses(prev => {
+        const newClauses = prev.filter(c => c.id !== clauseId);
 
-      // 如果删除的是当前选中的条款，选中其他条款
-      if (selectedClauseId === clauseId) {
-        const remaining = clauses.filter(c => c.id !== clauseId);
-        setSelectedClauseId(remaining.length > 0 ? remaining[0].id : null);
-      }
+        // 如果删除的是当前选中的条款，选中其他条款
+        if (selectedClauseId === clauseId) {
+          setSelectedClauseId(newClauses.length > 0 ? newClauses[0].id : null);
+        }
+
+        return newClauses;
+      });
 
       toast.success('条款删除成功');
+
+      // 重新加载条款列表以确保与后端同步
+      await loadClauses();
     } catch (error: any) {
       console.error('删除条款失败:', error);
       toast.error('删除条款失败');
+
+      // 如果删除失败，重新加载列表以恢复正确状态
+      await loadClauses();
     }
   };
 
@@ -729,7 +741,7 @@ export function ContractWizard() {
         promptTemplate: 'STANDARD',
         enableTerminology: formData.glossaryEnabled,
         customSelectedReviewTypes: formData.selectedReviewItems,
-        reviewRules: formData.enabledRules.join(','),
+        reviewRules: formData.selectedReviewItems.join(','),
         businessTags: formData.businessTags.join('、'),
         industry: industries.find(i => i.id === formData.industry)?.name || '通用行业',
         currency: currencies.find(c => c.id === formData.currency)?.name || '人民币'
@@ -768,7 +780,7 @@ export function ContractWizard() {
           promptTemplate: 'STANDARD',
           enableTerminology: formData.glossaryEnabled,
           customSelectedReviewTypes: formData.selectedReviewItems,
-          reviewRules: formData.enabledRules.join(','),
+          reviewRules: formData.selectedReviewItems.join(','),
           businessTags: formData.businessTags.join('、'),
           industry: industries.find(i => i.id === formData.industry)?.name || '通用行业',
           currency: currencies.find(c => c.id === formData.currency)?.name || '人民币'
@@ -1312,18 +1324,78 @@ export function ContractWizard() {
                             </div>
                           </div>
 
-                          <div>
-                            <Label>位置信息</Label>
-                            <div className="mt-2">
-                              <span className="text-sm text-gray-600">{selectedClause.clausePosition}</span>
-                            </div>
-                          </div>
-
+  
                           {selectedClause.hasRisk && selectedClause.riskFactors && (
                             <div>
                               <Label>风险因素</Label>
                               <div className="mt-2 p-4 bg-red-50 rounded-lg border border-red-200">
-                                <p className="text-sm text-red-800">{JSON.stringify(selectedClause.riskFactors)}</p>
+                                {(() => {
+                                  const riskFactors = selectedClause.riskFactors;
+                                  let description = '';
+                                  let severity = '';
+                                  let types = [];
+
+                                  // Parse the risk factors string
+                                  if (typeof riskFactors === 'string') {
+                                    // Extract description
+                                    const descMatch = riskFactors.match(/description='([^']+)'/);
+                                    if (descMatch) {
+                                      description = descMatch[1];
+                                    }
+
+                                    // Extract severity
+                                    const severityMatch = riskFactors.match(/severity=(\d+)/);
+                                    if (severityMatch) {
+                                      const severityLevel = parseInt(severityMatch[1]);
+                                      severity = severityLevel === 3 ? '高' :
+                                                severityLevel === 2 ? '中' :
+                                                severityLevel === 1 ? '低' : '';
+                                    }
+
+                                    // Extract types
+                                    const typesMatch = riskFactors.match(/types=\[([^\]]+)\]/);
+                                    if (typesMatch) {
+                                      types = typesMatch[1].split(',').map(t => t.trim().replace(/['"]/g, ''));
+                                    }
+
+                                    // If we couldn't parse the string, try JSON parsing
+                                    if (!description) {
+                                      try {
+                                        const parsed = JSON.parse(riskFactors);
+                                        description = parsed.description || '';
+                                        severity = parsed.severity ? (parsed.severity === 3 ? '高' : parsed.severity === 2 ? '中' : parsed.severity === 1 ? '低' : '') : '';
+                                        types = parsed.types || [];
+                                      } catch (e) {
+                                        // If all parsing fails, show the raw string
+                                        return <p className="text-sm text-red-800">{riskFactors}</p>;
+                                      }
+                                    }
+                                  } else if (typeof riskFactors === 'object') {
+                                    description = riskFactors.description || '';
+                                    severity = riskFactors.severity ? (riskFactors.severity === 3 ? '高' : riskFactors.severity === 2 ? '中' : riskFactors.severity === 1 ? '低' : '') : '';
+                                    types = riskFactors.types || [];
+                                  }
+
+                                  return (
+                                    <div className="space-y-2">
+                                      {description && (
+                                        <p className="text-sm text-red-800">{description}</p>
+                                      )}
+                                      <div className="flex flex-wrap gap-2 mt-2">
+                                        {severity && (
+                                          <Badge variant="destructive" className="text-xs">
+                                            严重程度: {severity}
+                                          </Badge>
+                                        )}
+                                        {types.map((type, index) => (
+                                          <Badge key={index} variant="outline" className="text-xs text-red-600 border-red-300">
+                                            {type}
+                                          </Badge>
+                                        ))}
+                                      </div>
+                                    </div>
+                                  );
+                                })()}
                               </div>
                             </div>
                           )}

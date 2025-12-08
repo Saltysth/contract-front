@@ -150,7 +150,10 @@ const mockTaskLogs = [
   { id: 8, timestamp: '2025-09-11T11:05:00Z', level: 'info', message: '交付条款审查开始' }
 ];
 
-const mockConfiguration = {
+// @deprecated 硬编码的配置已弃用，请使用后端API获取配置
+// TODO: 移除此硬编码配置，应该从后端API动态获取任务配置
+// 参考: getReviewRules() API 函数
+const mockConfiguration_DEPRECATED = {
   rules: [
     { id: 'payment_terms_rule', name: '付款条款规则', description: '检查付款时间不超过90天', enabled: true },
     { id: 'liability_cap_rule', name: '责任上限规则', description: '验证责任上限条款设置', enabled: true },
@@ -911,7 +914,7 @@ export function TaskDetails() {
                     <div className="space-y-2 text-sm">
                       <div className="flex justify-between">
                         <span className="text-gray-600">启用规则:</span>
-                        <span className="font-medium">{mockConfiguration.rules.filter(r => r.enabled).length} 条</span>
+                        <span className="font-medium">{mockConfiguration_DEPRECATED.rules.filter(r => r.enabled).length} 条</span>
                       </div>
                       <div className="flex justify-between">
                         <span className="text-gray-600">提示词组:</span>
@@ -919,7 +922,7 @@ export function TaskDetails() {
                       </div>
                       <div className="flex justify-between">
                         <span className="text-gray-600">术语库:</span>
-                        <span className="font-medium">{mockConfiguration.glossaryEnabled ? '已启用' : '已禁用'}</span>
+                        <span className="font-medium">{mockConfiguration_DEPRECATED.glossaryEnabled ? '已启用' : '已禁用'}</span>
                       </div>
                     </div>
                     <p className="text-xs text-gray-500 mt-3">点击查看详细配置</p>
@@ -937,7 +940,7 @@ export function TaskDetails() {
                   <div>
                     <h4 className="font-medium mb-3">审查规则</h4>
                     <div className="space-y-2">
-                      {mockConfiguration.rules.map(rule => (
+                      {mockConfiguration_DEPRECATED.rules.map(rule => (
                         <div key={rule.id} className="flex items-center justify-between p-3 border rounded-lg">
                           <div className="flex-1">
                             <div className="font-medium text-sm">{rule.name}</div>

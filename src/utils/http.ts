@@ -183,6 +183,11 @@ class HttpClient {
         );
       }
 
+      // 处理204 No Content响应
+      if (response.status === 204) {
+        return null as T;
+      }
+
       // 解析响应
       const data = await response.json();
 
