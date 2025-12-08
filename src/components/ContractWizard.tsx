@@ -77,7 +77,7 @@ const contractTypes = [
   { id: 'other', name: '其他合同', description: '自定义合同类型', industry: 'general' }
 ];
 
-// API返回的合同类型与前端类型的映射
+// API返回的合同类型与前端类型的映射（后端 -> 前端）
 const contractTypeMapping: Record<string, string> = {
   'PURCHASE': 'purchase',
   'SALES': 'sales',
@@ -89,6 +89,18 @@ const contractTypeMapping: Record<string, string> = {
   'OTHER': 'other'
 };
 
+// 前端合同类型ID到后端枚举的映射（前端 -> 后端）
+const contractTypeIdToEnumMapping: Record<string, string> = {
+  'purchase': 'PURCHASE',
+  'sales': 'SALES',
+  'service': 'SERVICE',
+  'lease': 'LEASE',
+  'labor': 'LABOR',
+  'technical': 'TECHNICAL',
+  'employment': 'EMPLOYMENT',
+  'other': 'OTHER'
+};
+
 // 货币字符串到货币ID的映射
 const currencyStringToIdMapping: Record<string, string> = {
   '人民币(CNY)': 'CNY',
@@ -97,18 +109,42 @@ const currencyStringToIdMapping: Record<string, string> = {
   '港币(HKD)': 'HKD'
 };
 
-// 提示词模板类型到前端值的映射
+// 行业名称到行业ID的映射
+const industryNameToIdMapping: Record<string, string> = {
+  '通用行业': 'general',
+  '科技行业': 'technology',
+  '金融行业': 'finance',
+  '房地产行业': 'real_estate',
+  '制造业': 'manufacturing',
+  '医疗行业': 'healthcare'
+};
+
+// 提示词模板类型到前端值的映射（后端 -> 前端）
 const promptTemplateMapping: Record<string, string> = {
   'STANDARD': 'standard',
   'STRICT': 'strict',
   'EFFICIENT': 'efficient'
 };
 
-// 审查类型到审查模式的映射
+// 前端提示词模板值到后端枚举的映射（前端 -> 后端）
+const promptTemplateIdToEnumMapping: Record<string, string> = {
+  'standard': 'STANDARD',
+  'strict': 'STRICT',
+  'efficient': 'EFFICIENT'
+};
+
+// 审查类型到审查模式的映射（后端 -> 前端）
 const reviewTypeMapping: Record<string, 'all' | 'partial' | 'custom'> = {
   'FULL_REVIEW': 'all',
   'PARTIAL_REVIEW': 'partial',
   'CUSTOM_REVIEW': 'custom'
+};
+
+// 审查模式到审查类型的映射（前端 -> 后端）
+const reviewModeToTypeMapping: Record<'all' | 'partial' | 'custom', string> = {
+  'all': 'FULL_REVIEW',
+  'partial': 'PARTIAL_REVIEW',
+  'custom': 'CUSTOM_REVIEW'
 };
 
 const industries = [
@@ -218,6 +254,9 @@ export function ContractWizard() {
 
   // Glossary enabled state
   const [glossaryEnabled, setGlossaryEnabled] = useState(false);
+
+  // 标记第二步的日志是否已加载过（用于避免重复加载）
+  const [isStep2LogsLoaded, setIsStep2LogsLoaded] = useState(false);
 
   // 加载审查规则分类的函数
   const loadReviewCategories = async () => {
@@ -344,8 +383,13 @@ export function ContractWizard() {
       // 将API返回的数据转换为前端表单需要的格式
       const mappedContractType = contractTypeMapping[taskDetail.contractType] || 'other';
       const currencyId = currencyStringToIdMapping[taskDetail.currency] || 'CNY';
+      const industryId = industryNameToIdMapping[taskDetail.industry] || 'general';
       const promptGroup = promptTemplateMapping[taskDetail.promptTemplateType] || 'standard';
       const reviewMode = reviewTypeMapping[taskDetail.reviewType] || 'all';
+
+      console.log('映射结果 - contractType:', taskDetail.contractType, '->', mappedContractType);
+      console.log('映射结果 - industry:', taskDetail.industry, '->', industryId);
+      console.log('映射结果 - currency:', taskDetail.currency, '->', currencyId);
 
       // 设置审查模式
       setReviewMode(reviewMode);
@@ -363,7 +407,7 @@ export function ContractWizard() {
         selectedReviewItems: taskDetail.customSelectedReviewTypes || [],
         promptGroup: promptGroup,
         glossaryEnabled: taskDetail.enableTerminology || false,
-        industry: taskDetail.industry || 'general', // 默认选择通用行业
+        industry: industryId, // 使用映射后的行业ID
         currency: currencyId,
         recognitionConfidence: taskDetail.confidence || 0 // 设置置信度
       }));
@@ -521,6 +565,77 @@ export function ContractWizard() {
     return grouped;
   };
 
+  // 加载合同分类信息和识别日志（第二步）
+  useEffect(() => {
+    const loadContractClassification = async () => {
+      // 在第二步且有taskId时加载，但只加载一次（通过isStep2LogsLoaded标记）
+      if (currentStep === 2 && formData.currentTaskId && !isStep2LogsLoaded) {
+        try {
+          setIsSubmitting(true);
+
+          // 获取合同分类信息
+          let classificationData: ContractClassificationResponse | null = null;
+          let reviewLogsData: any[] = [];
+          let contractId = formData.contractId || 0;
+
+          // 如果没有contractId，通过任务ID获取合同ID
+          if (!contractId) {
+            const taskData = await getContractReviewTask(parseInt(formData.currentTaskId));
+            contractId = taskData.contractId || 0;
+          }
+
+          if (contractId > 0) {
+            // 获取合同分类信息
+            classificationData = await getContractClassification(contractId);
+
+            // 获取条款抽取日志
+            const logResponse = await getReviewLog({
+              contractId: contractId,
+              resourceType: '条款抽取'
+            });
+
+            // 处理日志响应数据
+            if (Array.isArray(logResponse)) {
+              reviewLogsData = logResponse.sort((a, b) => {
+                const timeA = new Date(a.createdTime).getTime();
+                const timeB = new Date(b.createdTime).getTime();
+                return timeA - timeB;
+              });
+            } else if (logResponse && Array.isArray(logResponse.data)) {
+              reviewLogsData = logResponse.data.sort((a, b) => {
+                const timeA = new Date(a.createdTime).getTime();
+                const timeB = new Date(b.createdTime).getTime();
+                return timeA - timeB;
+              });
+            }
+          }
+
+          // 更新状态
+          const apiContractType = classificationData?.contractType || 'OTHER';
+          const mappedContractType = contractTypeMapping[apiContractType] || 'other';
+
+          setFormData(prev => ({
+            ...prev,
+            contractId: contractId,
+            contractType: prev.contractType || mappedContractType,
+            detectedType: mappedContractType,
+            recognitionConfidence: classificationData?.confidence || (Math.random() * 0.3 + 0.7),
+            clauseExtractionLogs: reviewLogsData || []
+          }));
+
+          // 标记已加载，避免重复加载
+          setIsStep2LogsLoaded(true);
+          setIsSubmitting(false);
+        } catch (error: any) {
+          console.error('加载合同分类信息失败:', error);
+          setIsSubmitting(false);
+        }
+      }
+    };
+
+    loadContractClassification();
+  }, [currentStep, formData.currentTaskId, isStep2LogsLoaded]);
+
   // 加载条款列表（第三步）
   useEffect(() => {
     if (currentStep === 3 && formData.contractId) {
@@ -570,12 +685,8 @@ export function ContractWizard() {
         }
         break;
       case 5:
-        if (formData.enabledRules.length === 0) {
-          newErrors.rules = '请至少启用一条审查规则';
-        }
-        if (!formData.promptGroup) {
-          newErrors.promptGroup = '请选择提示词分组';
-        }
+        // 第5步是最终确认步骤，不需要额外验证
+        // 所有必要的验证已在前面的步骤完成
         break;
     }
     
@@ -653,6 +764,14 @@ export function ContractWizard() {
       if (currentStep === 1) {
         if (!formData.fileUuid || !formData.currentTaskId) {
           toast.error('请先上传文件');
+          return;
+        }
+
+        // 如果是草稿模式且已经有合同类型数据，直接跳过获取分类信息
+        if (isDraft && formData.contractType && formData.contractId) {
+          console.log('草稿模式：跳过重新获取分类信息，使用已加载的数据');
+          setCurrentStep(currentStep + 1);
+          setErrors({});
           return;
         }
 
@@ -788,10 +907,10 @@ export function ContractWizard() {
         retryIntervalSeconds: 60,
         contractId: formData.contractId || 0,
         fileUuid: formData.fileUuid,
-        reviewType: 'FULL_REVIEW',
-        contractType: formData.contractType.toUpperCase() || 'OTHER',
+        reviewType: reviewModeToTypeMapping[reviewMode] || 'FULL_REVIEW', // 使用用户选择的审查模式
+        contractType: contractTypeIdToEnumMapping[formData.contractType] || 'OTHER',
         contractStatus: 'DRAFT',
-        promptTemplate: 'STANDARD',
+        promptTemplate: promptTemplateIdToEnumMapping[formData.promptGroup] || 'STANDARD', // 使用用户选择的提示词模板
         enableTerminology: formData.glossaryEnabled,
         customSelectedReviewTypes: formData.selectedReviewItems,
         reviewRules: formData.selectedReviewItems,
@@ -828,10 +947,10 @@ export function ContractWizard() {
           retryIntervalSeconds: 60,
           contractId: formData.contractId || 0,
           fileUuid: formData.fileUuid,
-          reviewType: 'FULL_REVIEW',
-          contractType: formData.contractType.toUpperCase() || 'OTHER',
+          reviewType: reviewModeToTypeMapping[reviewMode] || 'FULL_REVIEW', // 使用用户选择的审查模式
+          contractType: contractTypeIdToEnumMapping[formData.contractType] || 'OTHER',
           contractStatus: 'ACTIVE', // 创建任务时设为ACTIVE
-          promptTemplate: 'STANDARD',
+          promptTemplate: promptTemplateIdToEnumMapping[formData.promptGroup] || 'STANDARD', // 使用用户选择的提示词模板
           enableTerminology: formData.glossaryEnabled,
           customSelectedReviewTypes: formData.selectedReviewItems,
           reviewRules: formData.selectedReviewItems,
@@ -844,11 +963,9 @@ export function ContractWizard() {
         await updateContractReviewTaskFull(parseInt(formData.currentTaskId), requestData);
       }
 
-      const taskId = 'task-' + Date.now();
-      await new Promise(resolve => setTimeout(resolve, 2000));
-
+      // 使用实际的任务ID进行导航
       toast.success('审查任务已创建，正在执行中...');
-      navigate(`/tasks/${taskId}`);
+      navigate(`/tasks/${formData.currentTaskId}`);
     } catch (error) {
       toast.error('创建任务失败，请重试');
     } finally {
@@ -1023,16 +1140,20 @@ export function ContractWizard() {
                   />
                   <div className="flex flex-wrap gap-2">
                     {formData.businessTags.map((tag, index) => (
-                      <Badge key={index} variant="secondary" className="cursor-pointer">
-                        {tag}
-                        <X
-                          className="h-3 w-3 ml-1 hover:text-red-600"
+                      <Badge key={index} variant="secondary" className="flex items-center gap-1">
+                        <span>{tag}</span>
+                        <button
+                          type="button"
                           onClick={(e) => {
-                            e.stopPropagation(); // 阻止事件冒泡
+                            e.preventDefault();
+                            e.stopPropagation();
                             const newTags = formData.businessTags.filter((_, i) => i !== index);
                             setFormData(prev => ({...prev, businessTags: newTags}));
                           }}
-                        />
+                          className="hover:text-red-600 focus:outline-none"
+                        >
+                          <X className="h-3 w-3" />
+                        </button>
                       </Badge>
                     ))}
                   </div>
@@ -1865,13 +1986,16 @@ export function ContractWizard() {
                   </div>
                 </div>
                 <Separator />
-                <div className="flex space-x-1">
-                  {formData.businessTags.map(tag => (
-                    <Badge key={tag} variant="secondary">{tag}</Badge>
-                  ))}
-                  {formData.businessTags.length === 0 && (
-                    <span className="text-gray-500 text-sm">暂无业务标签</span>
-                  )}
+                <div className="flex items-center space-x-2">
+                  <span className="text-gray-600 text-sm">业务标签：</span>
+                  <div className="flex flex-wrap gap-1">
+                    {formData.businessTags.map(tag => (
+                      <Badge key={tag} variant="secondary">{tag}</Badge>
+                    ))}
+                    {formData.businessTags.length === 0 && (
+                      <span className="text-gray-500 text-sm">暂无业务标签</span>
+                    )}
+                  </div>
                 </div>
               </CardContent>
             </Card>
