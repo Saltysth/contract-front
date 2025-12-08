@@ -1135,10 +1135,11 @@ export interface ContractReviewTaskUpdateRequest {
   promptTemplate: string;
   enableTerminology: boolean;
   customSelectedReviewTypes: string[];
-  reviewRules: string;
-  businessTags: string;
+  reviewRules: string[];
+  businessTags: string[];
   industry: string;
   currency: string;
+  isDraft: boolean;
 }
 
 /**

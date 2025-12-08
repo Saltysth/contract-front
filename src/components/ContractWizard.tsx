@@ -741,10 +741,11 @@ export function ContractWizard() {
         promptTemplate: 'STANDARD',
         enableTerminology: formData.glossaryEnabled,
         customSelectedReviewTypes: formData.selectedReviewItems,
-        reviewRules: formData.selectedReviewItems.join(','),
-        businessTags: formData.businessTags.join('、'),
-        industry: industries.find(i => i.id === formData.industry)?.name || '通用行业',
-        currency: currencies.find(c => c.id === formData.currency)?.name || '人民币'
+        reviewRules: formData.selectedReviewItems,
+        businessTags: formData.businessTags,
+        industry: industries.find(i => i.id === formData.industry)?.name || '',
+        currency: currencies.find(c => c.id === formData.currency)?.name || '',
+        isDraft: true
       };
 
       await updateContractReviewTaskFull(parseInt(formData.currentTaskId), requestData);
@@ -780,10 +781,11 @@ export function ContractWizard() {
           promptTemplate: 'STANDARD',
           enableTerminology: formData.glossaryEnabled,
           customSelectedReviewTypes: formData.selectedReviewItems,
-          reviewRules: formData.selectedReviewItems.join(','),
-          businessTags: formData.businessTags.join('、'),
-          industry: industries.find(i => i.id === formData.industry)?.name || '通用行业',
-          currency: currencies.find(c => c.id === formData.currency)?.name || '人民币'
+          reviewRules: formData.selectedReviewItems,
+          businessTags: formData.businessTags,
+          industry: industries.find(i => i.id === formData.industry)?.name || '',
+          currency: currencies.find(c => c.id === formData.currency)?.name || '',
+          isDraft: false
         };
 
         await updateContractReviewTaskFull(parseInt(formData.currentTaskId), requestData);
@@ -949,6 +951,15 @@ export function ContractWizard() {
                     disabled={isSubmitting}
                     onKeyPress={(e) => {
                       if (e.key === 'Enter' && e.currentTarget.value.trim()) {
+                        const newTag = e.currentTarget.value.trim();
+                        if (formData.businessTags.length < 10 && !formData.businessTags.includes(newTag)) {
+                          setFormData({...formData, businessTags: [...formData.businessTags, newTag]});
+                          e.currentTarget.value = '';
+                        }
+                      }
+                    }}
+                    onBlur={(e) => {
+                      if (e.currentTarget.value.trim()) {
                         const newTag = e.currentTarget.value.trim();
                         if (formData.businessTags.length < 10 && !formData.businessTags.includes(newTag)) {
                           setFormData({...formData, businessTags: [...formData.businessTags, newTag]});
@@ -1785,13 +1796,13 @@ export function ContractWizard() {
                   <div>
                     <span className="text-gray-600">所属行业：</span>
                     <span className="font-medium">
-                      {industries.find(i => i.id === formData.industry)?.name || '通用行业'}
+                      {industries.find(i => i.id === formData.industry)?.name || '未选择'}
                     </span>
                   </div>
                   <div>
                     <span className="text-gray-600">合同币种：</span>
                     <span className="font-medium">
-                      {currencies.find(c => c.id === formData.currency)?.name || '人民币'}
+                      {currencies.find(c => c.id === formData.currency)?.name || '未选择'}
                     </span>
                   </div>
                 </div>

@@ -42,6 +42,7 @@ const mockTaskData = {
   autoRetry: 1,
   totalRules: 5,
   reviewingClauses: 8,
+  businessTags: ['软件采购', '技术服务', '年度合同'],
   stats: {
     total: 24,
     completed: 16,
@@ -130,6 +131,15 @@ export function TaskDetailsSimple() {
                 <p className="text-gray-600 text-sm">
                   任务ID: {mockTaskData.id} • {mockTaskData.contractType}
                 </p>
+                {mockTaskData.businessTags && mockTaskData.businessTags.length > 0 && (
+                  <div className="flex flex-wrap gap-1 mt-2">
+                    {mockTaskData.businessTags.map((tag, index) => (
+                      <Badge key={index} variant="secondary" className="text-xs">
+                        {tag}
+                      </Badge>
+                    ))}
+                  </div>
+                )}
               </div>
             </div>
             <div className="flex items-center space-x-2">
