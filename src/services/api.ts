@@ -275,7 +275,7 @@ export async function uploadFileByUuid(request: FileUploadRequest): Promise<File
     formData.append('needPreview', request.needPreview.toString());
   }
 
-  return http.upload<FileUploadResponse>('http://49.234.23.207:9090/cfs/api/v1/files/uuid/upload', formData);
+  return http.upload<FileUploadResponse>(getApiUrl('/cfs/api/v1/files/uuid/upload'), formData);
 }
 
 /**
@@ -302,7 +302,7 @@ export async function queryFileByUuid(fileUuid: string): Promise<FileInfoRespons
     };
   }
 
-  return http.get<FileInfoResponse>(`http://49.234.23.207:9090/cfs/api/v1/files/uuid/query?fileUuid=${fileUuid}`);
+  return http.get<FileInfoResponse>(getApiUrl(`/cfs/api/v1/files/uuid/query?fileUuid=${fileUuid}`));
 }
 
 /**
@@ -320,7 +320,7 @@ export async function downloadFileByUuid(fileUuid: string, privateKey?: string):
     return new Blob(['模拟PDF文件内容'], { type: 'application/pdf' });
   }
 
-  let url = `http://49.234.23.207:9090/cfs/api/v1/files/uuid/download?fileUuid=${fileUuid}`;
+  let url = getApiUrl(`/cfs/api/v1/files/uuid/download?fileUuid=${fileUuid}`);
   if (privateKey) {
     url += `&privateKey=${privateKey}`;
   }
@@ -923,7 +923,7 @@ export async function getReviewLog(request: OperationLogQueryRequest): Promise<A
     };
   }
 
-  return http.post<ApiResponseListOperationLogDTO>('http://49.234.23.207:9090/cm/api/v1/operation-logs/clause-extraction/query', request);
+  return http.post<ApiResponseListOperationLogDTO>(getApiUrl('/cm/api/v1/operation-logs/clause-extraction/query'), request);
 }
 
 /**
@@ -977,7 +977,7 @@ export async function getClauseExtractionLog(params: { contractId?: number; extr
     request.extractionId = params.extractionId;
   }
 
-  return http.post<ApiResponseListOperationLogDTO>('http://49.234.23.207:9090/cm/api/v1/operation-logs/clause-extraction/query', request);
+  return http.post<ApiResponseListOperationLogDTO>(getApiUrl('/cm/api/v1/operation-logs/clause-extraction/query'), request);
 }
 
 // ==================== 合同类型和任务状态API ====================
@@ -1063,7 +1063,7 @@ export interface TaskHistoryResponse {
  * @returns Promise<ContractTypeResponse> 合同类型响应
  */
 export async function getContractTypesForTaskList(): Promise<ContractTypeResponse> {
-  return http.get<ContractTypeResponse>('http://49.234.23.207:9090/cm/api/v1/contracts/contract-types');
+  return http.get<ContractTypeResponse>(getApiUrl('/cm/api/v1/contracts/contract-types'));
 }
 
 /**
@@ -1071,7 +1071,7 @@ export async function getContractTypesForTaskList(): Promise<ContractTypeRespons
  * @returns Promise<TaskStatusResponse> 任务状态响应
  */
 export async function getTaskStatuses(): Promise<TaskStatusResponse> {
-  return http.get<TaskStatusResponse>('http://49.234.23.207:9090/cre/api/v1/tasks/statuses');
+  return http.get<TaskStatusResponse>(getApiUrl('/cre/api/v1/tasks/statuses'));
 }
 
 /**
@@ -1090,7 +1090,7 @@ export async function getTaskHistory(params?: TaskHistoryRequest): Promise<TaskH
   }
 
   const queryString = query.toString();
-  const url = `http://49.234.23.207:9090/cre/api/v1/contract-review/tasks${queryString ? `?${queryString}` : ''}`;
+  const url = getApiUrl(`/cre/api/v1/contract-review/tasks${queryString ? `?${queryString}` : ''}`);
 
   return http.get<TaskHistoryResponse>(url);
 }
@@ -1161,7 +1161,7 @@ export async function updateContractReviewTask(contractTaskId: number, request: 
     };
   }
 
-  return http.put<ContractTaskDto>(`http://49.234.23.207:9090/cre/api/v1/contract-review/tasks/${contractTaskId}`, request);
+  return http.put<ContractTaskDto>(getApiUrl(`/cre/api/v1/contract-review/tasks/${contractTaskId}`), request);
 }
 
 /**
@@ -1184,7 +1184,7 @@ export async function updateContractReviewTaskFull(contractTaskId: number, reque
     };
   }
 
-  return http.put<ContractTaskDto>(`http://49.234.23.207:9090/cre/api/v1/contract-review/tasks/${contractTaskId}`, request);
+  return http.put<ContractTaskDto>(getApiUrl(`/cre/api/v1/contract-review/tasks/${contractTaskId}`), request);
 }
 
 /**
@@ -1206,7 +1206,7 @@ export async function getContractReviewTask(taskId: number): Promise<ContractTas
     };
   }
 
-  return http.get<ContractTaskDto>(`http://49.234.23.207:9090/cre/api/v1/contract-review/tasks/${taskId}`);
+  return http.get<ContractTaskDto>(getApiUrl(`/cre/api/v1/contract-review/tasks/${taskId}`));
 }
 
 // ==================== 系统配置相关API ====================
