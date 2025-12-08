@@ -521,63 +521,6 @@ export async function getTasks(params?: {
   ];
 }
 
-/**
- * 获取任务详情
- * @param taskId 任务ID
- * @returns Promise<TaskDetail> 任务详情
- */
-export async function getTaskDetail(taskId: string): Promise<TaskDetail> {
-  // TODO: 实际实现
-  // const response = await fetch(`/api/tasks/${taskId}`);
-  // return response.json();
-
-  console.log('API调用: 获取任务详情', { taskId });
-  
-  await new Promise(resolve => setTimeout(resolve, 500));
-  
-  return {
-    id: taskId,
-    contractId: 'contract-001',
-    contractTitle: '软件采购合同-A公司',
-    type: 'review',
-    status: 'completed',
-    progress: 100,
-    createdAt: '2025-09-10T11:00:00Z',
-    completedAt: '2025-09-10T11:30:00Z',
-    riskLevel: 'medium',
-    clauseCount: 24,
-    riskCount: 7,
-    clauses: [
-      {
-        id: 'clause-001',
-        title: '付款条款',
-        content: '乙方应在收到甲方书面确认后30天内完成付款...',
-        riskLevel: 'high',
-        status: 'completed',
-        findings: ['付款期限过长，存在现金流风险'],
-        recommendations: ['建议将付款期限缩短至15天'],
-        aiAnalysis: 'AI分析显示该条款存在高风险...',
-      },
-      {
-        id: 'clause-002',
-        title: '交付条款',
-        content: '甲方应在合同生效后60天内完成软件交付...',
-        riskLevel: 'low',
-        status: 'completed',
-        findings: ['交付时间合理'],
-        recommendations: ['建议增加阶段性交付节点'],
-      },
-    ],
-    statistics: {
-      total: 24,
-      completed: 24,
-      high: 2,
-      medium: 5,
-      low: 8,
-      noIssue: 9,
-    },
-  };
-}
 
 /**
  * 重试失败的条款
@@ -1008,6 +951,54 @@ export interface TaskHistoryRequest {
   endDate?: string;
 }
 
+// 任务详情响应类型 - 根据新的API返回格式定义
+export interface TaskDetailResponse {
+  taskId: string;
+  taskName: string;
+  taskType: string;
+  status: string;
+  configuration: {
+    retryPolicy: {
+      maxRetries: number;
+      retryIntervalMs: number;
+      retryCount: number;
+      exponentialBackoff: boolean;
+      backoffMultiplier: number;
+      maxRetryIntervalMs: number;
+    };
+    timeoutSeconds: number;
+    priority: number;
+    concurrency: number;
+    isDraft: boolean;
+    customSettings: {
+      contractTitle?: string;
+    };
+  };
+  errorMessage?: string;
+  startTime?: string;
+  completedAt?: string;
+  progressDetail?: {
+    currentStage: string;
+    progress: number;
+    completed: boolean;
+  };
+  auditInfo?: any;
+  contractId: number;
+  fileUuid: string;
+  businessTags: string[];
+  reviewType: string;
+  customSelectedReviewTypes: string[];
+  industry: string;
+  currency: string;
+  contractType: string;
+  confidence?: number;
+  promptTemplateType: string;
+  enableTerminology: boolean;
+  currentStage?: string;
+  progressStr?: string;
+  createdTime: string;
+}
+
 // 任务历史响应项 - 根据实际API返回格式调整
 export interface TaskHistoryItem {
   taskId: string;
@@ -1208,6 +1199,61 @@ export async function getContractReviewTask(taskId: number): Promise<ContractTas
   }
 
   return http.get<ContractTaskDto>(getApiUrl(`/cre/api/v1/contract-review/tasks/${taskId}`));
+}
+
+/**
+ * 根据taskId获取任务详情（新的API）
+ * @param taskId 任务ID
+ * @returns Promise<TaskDetailResponse> 任务详情
+ */
+export async function getTaskDetail(taskId: string): Promise<TaskDetailResponse> {
+  if (API_CONFIG.USE_MOCK) {
+    // 模拟查询延迟
+    await new Promise(resolve => setTimeout(resolve, 500));
+
+    return {
+      taskId,
+      taskName: 'Contract Review Task - CLASSIFICATION',
+      taskType: 'CLASSIFICATION',
+      status: 'DRAFT',
+      configuration: {
+        retryPolicy: {
+          maxRetries: 3,
+          retryIntervalMs: 60000,
+          retryCount: 0,
+          exponentialBackoff: false,
+          backoffMultiplier: 2,
+          maxRetryIntervalMs: 30000
+        },
+        timeoutSeconds: 1800,
+        priority: 5,
+        concurrency: 0,
+        isDraft: true,
+        customSettings: {
+          contractTitle: '标题1'
+        }
+      },
+      contractId: Math.floor(Math.random() * 1000),
+      fileUuid: '20251201144525-15cni4pm',
+      businessTags: ['1', '2'],
+      reviewType: 'FULL_REVIEW',
+      customSelectedReviewTypes: [
+        'RISK_ASSESSMENT',
+        'CLAUSE_ANALYSIS',
+        'COMPLETENESS_CHECK',
+        'COMPLIANCE_CHECK',
+        'PRECEDENT_COMPARISON'
+      ],
+      industry: '',
+      currency: '人民币(CNY)',
+      contractType: 'LEASE',
+      promptTemplateType: 'STANDARD',
+      enableTerminology: true,
+      createdTime: new Date().toISOString()
+    };
+  }
+
+  return http.get<TaskDetailResponse>(getApiUrl(`/cre/api/v1/contract-review/tasks/${taskId}`));
 }
 
 // ==================== 系统配置相关API ====================

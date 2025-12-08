@@ -238,21 +238,13 @@ export function TaskList() {
     return mapping ? mapping.label : type;
   };
 
-  // 构建编辑任务URL
+  // 构建编辑任务URL - 只传递taskId参数，其他信息通过API获取
   const buildEditTaskUrl = (task: any) => {
     const params = new URLSearchParams();
-    // console.log('构建编辑URL - 任务数据:', task);
 
     params.append('taskId', task.taskId || task.id);
-    params.append('contractTitle', task.contractTitle);
-    params.append('contractType', task.contractType);
-    if (task.fileUuid) {
-      params.append('fileUuid', task.fileUuid);
-    }
-    params.append('isDraft', 'true');
 
     const url = `/contracts/new?${params.toString()}`;
-    // console.log('生成的URL:', url);
     return url;
   };
 

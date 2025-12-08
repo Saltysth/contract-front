@@ -23,6 +23,7 @@ import {
   updateContractReviewTask,
   updateContractReviewTaskFull,
   getContractReviewTask,
+  getTaskDetail,
   getContractClassification,
   getReviewLog,
   getClausesByContractId,
@@ -33,6 +34,7 @@ import {
   type FileUploadResponse,
   type FileInfoResponse,
   type ContractTaskDto,
+  type TaskDetailResponse,
   type ContractClassificationResponse,
   type ContractReviewTaskUpdateRequest,
   type OperationLogQueryRequest,
@@ -69,9 +71,10 @@ const contractTypes = [
   { id: 'sales', name: '销售合同', description: '产品或服务销售相关合同', industry: 'general' },
   { id: 'service', name: '服务合同', description: '服务提供或外包相关合同', industry: 'general' },
   { id: 'lease', name: '租赁合同', description: '房屋、设备等租赁合同', industry: 'real_estate' },
-  { id: 'employment', name: '劳动合同', description: '员工雇佣相关合同', industry: 'hr' },
-  { id: 'partnership', name: '合作协议', description: '商业合作伙伴关系协议', industry: 'general' },
-  { id: 'other', name: '其他', description: '自定义合同类型', industry: 'general' }
+  { id: 'labor', name: '劳务合同', description: '劳务提供相关合同', industry: 'general' },
+  { id: 'technical', name: '技术合同', description: '技术开发、转让、许可相关合同', industry: 'technology' },
+  { id: 'employment', name: '雇佣合同', description: '员工雇佣相关合同', industry: 'hr' },
+  { id: 'other', name: '其他合同', description: '自定义合同类型', industry: 'general' }
 ];
 
 // API返回的合同类型与前端类型的映射
@@ -80,9 +83,32 @@ const contractTypeMapping: Record<string, string> = {
   'SALES': 'sales',
   'SERVICE': 'service',
   'LEASE': 'lease',
+  'LABOR': 'labor',
+  'TECHNICAL': 'technical',
   'EMPLOYMENT': 'employment',
-  'PARTNERSHIP': 'partnership',
   'OTHER': 'other'
+};
+
+// 货币字符串到货币ID的映射
+const currencyStringToIdMapping: Record<string, string> = {
+  '人民币(CNY)': 'CNY',
+  '美元(USD)': 'USD',
+  '欧元(EUR)': 'EUR',
+  '港币(HKD)': 'HKD'
+};
+
+// 提示词模板类型到前端值的映射
+const promptTemplateMapping: Record<string, string> = {
+  'STANDARD': 'standard',
+  'STRICT': 'strict',
+  'EFFICIENT': 'efficient'
+};
+
+// 审查类型到审查模式的映射
+const reviewTypeMapping: Record<string, 'all' | 'partial' | 'custom'> = {
+  'FULL_REVIEW': 'all',
+  'PARTIAL_REVIEW': 'partial',
+  'CUSTOM_REVIEW': 'custom'
 };
 
 const industries = [
@@ -293,41 +319,68 @@ export function ContractWizard() {
 
   const fileInputRef = useRef<HTMLInputElement>(null);
 
-  // 处理草稿编辑模式
+  // 处理任务编辑模式
   useEffect(() => {
-    // 打印所有 searchParams 内容
-    // console.log('=== searchParams 内容 ===');
-    // searchParams.forEach((value, key) => {
-    //   console.log(`${key}: ${value}`);
-    // });
-    // console.log('========================');
+    const taskId = searchParams.get('taskId');
 
-    const draftTaskId = searchParams.get('taskId');
-    const isDraftMode = searchParams.get('isDraft') === 'true';
-    const contractTitle = searchParams.get('contractTitle');
-    const contractType = searchParams.get('contractType');
-    const fileUuid = searchParams.get('fileUuid');
+    if (taskId) {
+      // 调用API获取任务详情
+      loadTaskDetail(taskId);
+    }
+  }, [searchParams]);
 
-    if (isDraftMode && draftTaskId) {
-      // 设置为草稿模式
-      setIsDraft(true);
+  // 加载任务详情的函数
+  const loadTaskDetail = async (taskId: string) => {
+    try {
+      console.log('开始加载任务详情，taskId:', taskId);
+      const taskDetail = await getTaskDetail(taskId);
+
+      console.log('获取到的任务详情:', taskDetail);
+
+      // 检查是否为草稿状态
+      const isDraftMode = taskDetail.configuration?.isDraft || false;
+      setIsDraft(isDraftMode);
+
+      // 将API返回的数据转换为前端表单需要的格式
+      const mappedContractType = contractTypeMapping[taskDetail.contractType] || 'other';
+      const currencyId = currencyStringToIdMapping[taskDetail.currency] || 'CNY';
+      const promptGroup = promptTemplateMapping[taskDetail.promptTemplateType] || 'standard';
+      const reviewMode = reviewTypeMapping[taskDetail.reviewType] || 'all';
+
+      // 设置审查模式
+      setReviewMode(reviewMode);
 
       // 填充表单数据
       setFormData(prev => ({
         ...prev,
-        currentTaskId: draftTaskId,
-        title: contractTitle || '',
-        contractType: contractType || '',
-        fileUuid: fileUuid || ''
+        currentTaskId: taskId,
+        title: taskDetail.configuration?.customSettings?.contractTitle || taskDetail.taskName || '',
+        contractType: mappedContractType,
+        detectedType: mappedContractType, // 添加detectedType字段，确保AI识别结果也正确设置
+        fileUuid: taskDetail.fileUuid || '',
+        contractId: taskDetail.contractId || 0,
+        businessTags: taskDetail.businessTags || [],
+        selectedReviewItems: taskDetail.customSelectedReviewTypes || [],
+        promptGroup: promptGroup,
+        glossaryEnabled: taskDetail.enableTerminology || false,
+        industry: taskDetail.industry || 'general', // 默认选择通用行业
+        currency: currencyId,
+        recognitionConfidence: taskDetail.confidence || 0 // 设置置信度
       }));
 
       // 如果有fileUuid，查询文件信息并添加到文件列表
-      if (fileUuid) {
-        loadDraftFile(fileUuid);
+      if (taskDetail.fileUuid) {
+        loadDraftFile(taskDetail.fileUuid);
       }
-    }
-  }, [searchParams]);
 
+      toast.success(`${isDraftMode ? '草稿' : '任务'}加载成功`);
+    } catch (error) {
+      console.error('加载任务详情失败:', error);
+      toast.error('加载任务详情失败');
+    }
+  };
+
+  
   // 加载草稿文件的函数
   const loadDraftFile = async (fileUuid: string) => {
     try {
@@ -616,9 +669,9 @@ export function ContractWizard() {
             // 这里我们可以通过任务ID来获取对应的合同ID
             const taskData = await getContractReviewTask(parseInt(formData.currentTaskId));
             contractId = taskData.contractId || Math.floor(Math.random() * 1000);
-            console.log("taskData:", taskData);
-            console.log("获取到的contractId:", contractId);
-            console.log("currentTaskId:", formData.currentTaskId);
+            // console.log("taskData:", taskData);
+            // console.log("获取到的contractId:", contractId);
+            // console.log("currentTaskId:", formData.currentTaskId);
 
             if (contractId > 0) {
               classificationData = await getContractClassification(contractId);
@@ -628,9 +681,9 @@ export function ContractWizard() {
                 contractId: contractId,
                 resourceType: '条款抽取'
               });
-              console.log("logResponse 类型:", typeof logResponse)
-              console.log("logResponse 是否为数组:", Array.isArray(logResponse))
-              console.log("logResponse 内容:", logResponse)
+              // console.log("logResponse 类型:", typeof logResponse)
+              // console.log("logResponse 是否为数组:", Array.isArray(logResponse))
+              // console.log("logResponse 内容:", logResponse)
 
               // 检查 logResponse 是否直接是数组
               if (Array.isArray(logResponse)) {
@@ -640,7 +693,7 @@ export function ContractWizard() {
                   const timeB = new Date(b.createdTime).getTime();
                   return timeA - timeB; // 正序：早的在前
                 });
-                console.log("直接使用 logResponse 数组（已按时间正序排序）:", reviewLogsData)
+                // console.log("直接使用 logResponse 数组（已按时间正序排序）:", reviewLogsData)
               } else if (logResponse && Array.isArray(logResponse.data)) {
                 // 按时间正序排序（最早的时间在前）
                 reviewLogsData = logResponse.data.sort((a, b) => {
@@ -648,10 +701,10 @@ export function ContractWizard() {
                   const timeB = new Date(b.createdTime).getTime();
                   return timeA - timeB; // 正序：早的在前
                 });
-                console.log("使用 logResponse.data 数组（已按时间正序排序）:", reviewLogsData)
+                // console.log("使用 logResponse.data 数组（已按时间正序排序）:", reviewLogsData)
               } else {
                 reviewLogsData = [];
-                console.log("未找到有效数据，使用空数组")
+                // console.log("未找到有效数据，使用空数组")
               }
             }
           } catch (error) {
@@ -666,8 +719,8 @@ export function ContractWizard() {
           const apiContractType = classificationData?.contractType || 'OTHER';
           const mappedContractType = contractTypeMapping[apiContractType] || 'other';
 
-          console.log("抽取日志：" + JSON.stringify(reviewLogsData))
-          console.log("contractId: " + contractId)
+          // console.log("抽取日志：" + JSON.stringify(reviewLogsData))
+          // console.log("contractId: " + contractId)
           setFormData(prev => {
             const newData = {
               ...prev,
@@ -678,7 +731,7 @@ export function ContractWizard() {
               reviewLogs: [], // 清空原来的审查日志
               clauseExtractionLogs: reviewLogsData || [] // 将获取到的条款抽取日志存储到clauseExtractionLogs
             };
-            console.log("设置后的clauseExtractionLogs:", JSON.stringify(newData.clauseExtractionLogs));
+            // console.log("设置后的clauseExtractionLogs:", JSON.stringify(newData.clauseExtractionLogs));
             return newData;
           });
 
@@ -972,10 +1025,14 @@ export function ContractWizard() {
                     {formData.businessTags.map((tag, index) => (
                       <Badge key={index} variant="secondary" className="cursor-pointer">
                         {tag}
-                        <X className="h-3 w-3 ml-1" onClick={() => {
-                          const newTags = formData.businessTags.filter((_, i) => i !== index);
-                          setFormData({...formData, businessTags: newTags});
-                        }} />
+                        <X
+                          className="h-3 w-3 ml-1 hover:text-red-600"
+                          onClick={(e) => {
+                            e.stopPropagation(); // 阻止事件冒泡
+                            const newTags = formData.businessTags.filter((_, i) => i !== index);
+                            setFormData(prev => ({...prev, businessTags: newTags}));
+                          }}
+                        />
                       </Badge>
                     ))}
                   </div>
@@ -1030,12 +1087,13 @@ export function ContractWizard() {
                   <p className="text-blue-700">
                     系统识别这是一份 <strong>
                       {contractTypes.find(t => t.id === formData.detectedType)?.name || '合同'}
-                    </strong>，{formData.detectedType === 'purchase' ? '涉及软件产品采购，包含标准的付款、交付和责任条款。' :
+                    </strong>，{formData.detectedType === 'purchase' ? '涉及货物或服务采购，包含标准的付款、交付和责任条款。' :
                        formData.detectedType === 'sales' ? '涉及产品或服务销售相关条款。' :
                        formData.detectedType === 'service' ? '包含服务提供或外包相关条款。' :
-                       formData.detectedType === 'employment' ? '涉及员工雇佣相关条款。' :
                        formData.detectedType === 'lease' ? '涉及房屋、设备等租赁条款。' :
-                       formData.detectedType === 'partnership' ? '涉及商业合作伙伴关系协议。' :
+                       formData.detectedType === 'labor' ? '涉及劳务提供相关条款。' :
+                       formData.detectedType === 'technical' ? '涉及技术开发、转让或许可相关条款。' :
+                       formData.detectedType === 'employment' ? '涉及员工雇佣相关条款。' :
                        '包含通用合同条款。'}
                   </p>
                 </CardContent>
@@ -1100,7 +1158,7 @@ export function ContractWizard() {
               </div>
 
               <div>
-                <Label htmlFor="currency">合同币种（可选）</Label>
+                <Label htmlFor="currency">合同币种</Label>
                 <Select
                   value={formData.currency}
                   onValueChange={(value) => setFormData({...formData, currency: value})}
@@ -1128,8 +1186,8 @@ export function ContractWizard() {
               <CardContent>
                 {/* 只显示条款抽取日志 */}
                 {(() => {
-                  console.log("渲染时clauseExtractionLogs:", JSON.stringify(formData.clauseExtractionLogs));
-                  console.log("clauseExtractionLogs长度:", formData.clauseExtractionLogs?.length);
+                  // console.log("渲染时clauseExtractionLogs:", JSON.stringify(formData.clauseExtractionLogs));
+                  // console.log("clauseExtractionLogs长度:", formData.clauseExtractionLogs?.length);
                   return null;
                 })()}
                 {(formData.clauseExtractionLogs && formData.clauseExtractionLogs.length > 0) ? (
