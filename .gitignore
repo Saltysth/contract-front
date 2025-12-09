@@ -2,3 +2,5 @@
 *.md
 /.vscode/
 /build/
+/.idea/
+/.codebuddy/

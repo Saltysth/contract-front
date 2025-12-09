@@ -14,15 +14,15 @@ import { Separator } from './ui/separator';
 import { ScrollArea } from './ui/scroll-area';
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetDescription, SheetTrigger } from './ui/sheet';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from './ui/tabs';
-import { 
-  RefreshCw, 
-  ArrowLeft, 
-  Play, 
-  Square, 
-  FileText, 
-  Clock, 
-  CheckCircle, 
-  XCircle, 
+import {
+  RefreshCw,
+  ArrowLeft,
+  Play,
+  Square,
+  FileText,
+  Clock,
+  CheckCircle,
+  XCircle,
   AlertTriangle,
   Search,
   Filter,
@@ -41,6 +41,7 @@ import {
   Ban,
   Target
 } from 'lucide-react';
+import { getTaskDetail, getReviewLog } from '../services/api';
 
 const mockTaskData = {
   id: 'task-001',
@@ -185,10 +186,11 @@ const statusOptions = [
 export function TaskDetails() {
   const { id } = useParams();
   const navigate = useNavigate();
-  const [taskData, setTaskData] = useState(mockTaskData);
-  const [reviewItems, setReviewItems] = useState(mockReviewItems);
-  const [taskLogs, setTaskLogs] = useState(mockTaskLogs);
-  const [loading, setLoading] = useState(false);
+  const [taskData, setTaskData] = useState<any>(null); // Will be populated from API
+  const [reviewItems, setReviewItems] = useState(mockReviewItems); // Keep mock for now
+  const [taskLogs, setTaskLogs] = useState<any[]>([]); // Will be populated from API
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
   const [selectedItems, setSelectedItems] = useState<string[]>([]);
   const [searchTerm, setSearchTerm] = useState('');
   const [kindFilter, setKindFilter] = useState('all');
@@ -206,19 +208,110 @@ export function TaskDetails() {
   const [expandedRows, setExpandedRows] = useState<string[]>([]);
   const [logFilter, setLogFilter] = useState('all');
 
+  // Fetch task detail and logs on component mount
+  useEffect(() => {
+    if (id) {
+      fetchTaskData();
+      fetchTaskLogs();
+    }
+  }, [id]);
+
   // Auto-refresh every 5 seconds when task is running
   useEffect(() => {
     let interval: NodeJS.Timeout | null = null;
-    if (taskData.status === 'running') {
+    if (taskData?.status === 'running') {
       interval = setInterval(() => {
-        setLoading(true);
-        setTimeout(() => setLoading(false), 500);
+        fetchTaskData();
       }, 5000);
     }
     return () => {
       if (interval) clearInterval(interval);
     };
-  }, [taskData.status]);
+  }, [taskData?.status, id]);
+
+  const fetchTaskData = async () => {
+    if (!id) return;
+
+    try {
+      setError(null);
+      const taskDetail = await getTaskDetail(id);
+
+      // Map API response to component format
+      const mappedTaskData = {
+        id: taskDetail.taskId,
+        contractId: taskDetail.contractId.toString(),
+        contractTitle: taskDetail.configuration.customSettings?.contractTitle || '未命名合同',
+        contractType: taskDetail.contractType,
+        status: mapTaskStatus(taskDetail.status),
+        createdAt: taskDetail.createdTime,
+        startedAt: taskDetail.startTime,
+        finishedAt: taskDetail.completedAt,
+        concurrency: taskDetail.configuration.concurrency,
+        autoRetry: taskDetail.configuration.retryPolicy?.maxRetries || 0,
+        totalRules: taskDetail.customSelectedReviewTypes?.length || 0,
+        reviewingClauses: 0, // Not available in API yet
+        // Keep mock stats for now
+        stats: mockTaskData.stats,
+        estimatedTimeRemaining: mockTaskData.estimatedTimeRemaining,
+        // Store raw data for future use
+        raw: taskDetail
+      };
+
+      setTaskData(mappedTaskData);
+    } catch (err) {
+      console.error('Failed to fetch task detail:', err);
+      setError('获取任务详情失败');
+      // Use mock data as fallback
+      setTaskData(mockTaskData);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const fetchTaskLogs = async () => {
+    try {
+      // Get logs without resourceType to get all logs
+      const logResponse = await getReviewLog({});
+
+      // Map log format
+      const mappedLogs = logResponse.data.map((log: any, index: number) => ({
+        id: index + 1,
+        timestamp: log.createdTime,
+        level: mapLogLevel(log.result),
+        message: log.description
+      }));
+
+      setTaskLogs(mappedLogs);
+    } catch (err) {
+      console.error('Failed to fetch task logs:', err);
+      // Use mock logs as fallback
+      setTaskLogs(mockTaskLogs);
+    }
+  };
+
+  // Helper function to map task status
+  const mapTaskStatus = (apiStatus: string): string => {
+    const statusMap: Record<string, string> = {
+      'DRAFT': 'pending',
+      'PENDING': 'pending',
+      'RUNNING': 'running',
+      'COMPLETED': 'succeeded',
+      'FAILED': 'failed',
+      'CANCELLED': 'failed'
+    };
+    return statusMap[apiStatus] || apiStatus.toLowerCase();
+  };
+
+  // Helper function to map log level
+  const mapLogLevel = (result: string): string => {
+    if (result.toLowerCase().includes('error') || result.toLowerCase().includes('失败')) {
+      return 'error';
+    }
+    if (result.toLowerCase().includes('warn') || result.toLowerCase().includes('警告')) {
+      return 'warn';
+    }
+    return 'info';
+  };
 
   const handleRetrySelected = async () => {
     if (selectedItems.length === 0) return;
@@ -330,6 +423,41 @@ export function TaskDetails() {
     }
   };
 
+  // Show loading state
+  if (loading && !taskData) {
+    return (
+      <div className="min-h-screen bg-gray-50 flex items-center justify-center">
+        <div className="text-center">
+          <RefreshCw className="h-8 w-8 animate-spin mx-auto mb-4 text-gray-400" />
+          <p className="text-gray-600">加载任务详情中...</p>
+        </div>
+      </div>
+    );
+  }
+
+  // Show error state
+  if (error && !taskData) {
+    return (
+      <div className="min-h-screen bg-gray-50 flex items-center justify-center">
+        <Card className="w-96">
+          <CardContent className="p-6 text-center">
+            <AlertCircle className="h-12 w-12 text-red-500 mx-auto mb-4" />
+            <h2 className="text-lg font-medium mb-2">加载失败</h2>
+            <p className="text-gray-600 mb-4">{error}</p>
+            <Button onClick={() => { fetchTaskData(); fetchTaskLogs(); }}>
+              重试
+            </Button>
+          </CardContent>
+        </Card>
+      </div>
+    );
+  }
+
+  // Ensure taskData exists
+  if (!taskData) {
+    return null;
+  }
+
   const progressPercentage = (taskData.stats.completed / taskData.stats.total) * 100;
 
   return (
@@ -351,7 +479,7 @@ export function TaskDetails() {
               </div>
             </div>
             <div className="flex items-center space-x-2">
-              <Button variant="outline" size="sm" onClick={() => setLoading(true)} disabled={loading}>
+              <Button variant="outline" size="sm" onClick={() => { fetchTaskData(); fetchTaskLogs(); }} disabled={loading}>
                 <RefreshCw className={`h-4 w-4 mr-2 ${loading ? 'animate-spin' : ''}`} />
                 刷新
               </Button>

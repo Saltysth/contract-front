@@ -521,7 +521,9 @@ export function ReportPage() {
               <Button 
                 variant="outline" 
                 size="sm"
-                onClick={() => navigate(`/comparison/${taskId}`)}
+                onClick={() => {
+                  alert('Demo阶段暂不支持文章对比功能，敬请期待！');
+                }}
               >
                 <Eye className="h-4 w-4 mr-2" />
                 文章对比
@@ -529,7 +531,9 @@ export function ReportPage() {
               <Button 
                 variant="outline" 
                 size="sm"
-                onClick={() => setShowChatSidebar(!showChatSidebar)}
+                onClick={() => {
+                  alert('Demo阶段暂不支持报告对话功能，敬请期待！');
+                }}
               >
                 <MessageCircle className="h-4 w-4 mr-2" />
                 报告对话
@@ -566,12 +570,10 @@ export function ReportPage() {
                     审查报告
                   </button>
                   <button
-                    onClick={() => setViewMode('comparison')}
-                    className={`flex-1 px-3 py-2 text-sm rounded-md transition-all ${
-                      viewMode === 'comparison' 
-                        ? 'bg-white shadow-sm text-blue-600 font-medium' 
-                        : 'text-gray-600 hover:text-gray-900'
-                    }`}
+                    onClick={() => {
+                      alert('Demo阶段暂不支持文章对比功能，敬请期待！');
+                    }}
+                    className="flex-1 px-3 py-2 text-sm rounded-md transition-all text-gray-600 hover:text-gray-900"
                   >
                     <Eye className="h-4 w-4 inline mr-2" />
                     文章对比
