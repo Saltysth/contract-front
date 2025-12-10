@@ -7,6 +7,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '.
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from './ui/table';
 import { Badge } from './ui/badge';
 import { Progress } from './ui/progress';
+import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from './ui/alert-dialog';
 import { StatusBadge, RiskBadge } from './StatusBadge';
 import {
   Search,
@@ -17,7 +18,8 @@ import {
   Clock,
   Calendar,
   AlertTriangle,
-  Edit
+  Edit,
+  Trash2
 } from 'lucide-react';
 // API调用: 引入任务管理相关API函数
 import {
@@ -26,6 +28,7 @@ import {
   getContractTypesForTaskList,
   getTaskStatuses,
   getTaskHistory,
+  deleteReviewTask,
   ContractTypeResponse,
   TaskStatusResponse,
   TaskHistoryResponse,
@@ -253,6 +256,60 @@ export function TaskList() {
     return `${minutes}分钟`;
   };
 
+  // 处理删除任务
+  const handleDeleteTask = async (taskId: string) => {
+    try {
+      console.log('开始删除任务:', taskId);
+      await deleteReviewTask(taskId);
+      console.log('任务删除成功，重新加载任务列表');
+
+      // 重新加载任务列表以获取最新数据
+      const params: any = {
+        page: 0,
+        size: 50
+      };
+
+      if (statusFilter && statusFilter !== 'all') {
+        params.status = statusFilter;
+      }
+      if (typeFilter && typeFilter !== 'all') {
+        params.contractType = typeFilter;
+      }
+
+      const taskHistoryResponse = await getTaskHistory(params);
+      if (taskHistoryResponse.tasks) {
+        const adaptedTasks = taskHistoryResponse.tasks.map(task => {
+          // 计算单个任务的持续时间（分钟）
+          const duration = task.completedAt
+            ? Math.round((new Date(task.completedAt).getTime() - new Date(task.startTime).getTime()) / (1000 * 60))
+            : 0;
+
+          return {
+            id: task.taskId,
+            taskName: task.taskName,
+            contractTitle: task.taskName,
+            contractType: task.contractType,
+            status: task.status,
+            progress: task.progressDetail?.progress || parseInt(task.progress) || 0,
+            completedClauses: Math.floor(((task.progressDetail?.progress || parseInt(task.progress) || 0) / 100) * 20),
+            totalClauses: 20,
+            riskLevel: 'medium',
+            duration: duration,
+            createdAt: task.createdTime,
+            completedAt: task.completedAt,
+            fileUuid: task.fileUuid || '',
+            contractId: task.contractId,
+            isDraft: task.configuration?.isDraft || false
+          };
+        });
+        setTasks(adaptedTasks);
+      }
+    } catch (error) {
+      console.error('删除任务失败:', error);
+      // TODO: 显示错误提示
+    }
+  };
+
   return (
     <div className="max-w-7xl mx-auto px-6 py-8 space-y-6">
       {/* Header */}
@@ -463,6 +520,37 @@ export function TaskList() {
                             </Link>
                           </Button>
                         )}
+
+                        {/* 删除任务按钮 */}
+                        <AlertDialog>
+                          <AlertDialogTrigger asChild>
+                            <Button
+                              variant="ghost"
+                              size="sm"
+                              className="text-red-600 hover:text-red-700 hover:bg-red-50"
+                              title="删除任务"
+                            >
+                              <Trash2 className="h-4 w-4" />
+                            </Button>
+                          </AlertDialogTrigger>
+                          <AlertDialogContent>
+                            <AlertDialogHeader>
+                              <AlertDialogTitle>确认删除任务</AlertDialogTitle>
+                              <AlertDialogDescription>
+                                您确定要删除任务 "{task.taskName}" 吗？此操作不可撤销。
+                              </AlertDialogDescription>
+                            </AlertDialogHeader>
+                            <AlertDialogFooter>
+                              <AlertDialogCancel>取消</AlertDialogCancel>
+                              <AlertDialogAction
+                                onClick={() => handleDeleteTask(task.id)}
+                                className="bg-red-600 hover:bg-red-700"
+                              >
+                                删除
+                              </AlertDialogAction>
+                            </AlertDialogFooter>
+                          </AlertDialogContent>
+                        </AlertDialog>
                       </div>
                     </TableCell>
                   </TableRow>

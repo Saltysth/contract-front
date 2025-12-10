@@ -431,6 +431,8 @@ export function ContractWizard() {
       const response = await queryFileByUuid(fileUuid);
 
       // 处理API返回的数据格式
+      // 实际API返回: {success: true, data: {...}}
+      // 模拟数据返回: {...}
       const fileInfo = response.success ? response.data : response;
 
       if (!fileInfo) {
@@ -703,6 +705,12 @@ export function ContractWizard() {
   const handleFileUpload = async (files: FileList) => {
     if (files.length === 0) return;
 
+    // 防止重复上传
+    if (isSubmitting) {
+      toast.error('正在上传中，请稍候...');
+      return;
+    }
+
     const file = files[0];
     const validTypes = ['application/pdf', 'application/msword', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'];
 
@@ -728,9 +736,15 @@ export function ContractWizard() {
 
       // 创建审查任务
       const contractTitle = file.name.replace(/\.[^/.]+$/, ''); // 去掉文件扩展名作为合同标题
+
+      // 处理上传接口返回的数据结构
+      // 实际API返回: {success: true, data: {uuid: "..."}}
+      // 模拟数据返回: {uuid: "..."}
+      const fileUuid = uploadResponse.success ? uploadResponse.data.uuid : uploadResponse.uuid;
+
       const taskResponse = await createContractReviewTask({
         contractTitle,
-        fileUuid: uploadResponse.uuid,  // 修正：使用uuid字段而不是data.uuid
+        fileUuid: fileUuid,  // 使用正确路径获取的uuid
         contractStatus: 'DRAFT'
       });
 
@@ -741,9 +755,9 @@ export function ContractWizard() {
           name: file.name,
           size: file.size,
           type: file.type,
-          fileUuid: uploadResponse.uuid  // 修正：使用uuid字段
+          fileUuid: fileUuid  // 使用正确路径获取的uuid
         }],
-        fileUuid: uploadResponse.uuid,  // 修正：使用uuid字段
+        fileUuid: fileUuid,  // 使用正确路径获取的uuid
         currentTaskId: taskResponse.id,
         title: prev.title || file.name.replace(/\.[^/.]+$/, '') // 如果没有标题，使用文件名
       }));
@@ -754,7 +768,12 @@ export function ContractWizard() {
       console.error('文件上传失败:', error);
       toast.error(error.message || '文件上传失败，请重试');
     } finally {
+      // 确保在任何情况下都重置提交状态
       setIsSubmitting(false);
+      // 重置文件输入框，允许重复选择同一文件
+      if (fileInputRef.current) {
+        fileInputRef.current.value = '';
+      }
     }
   };
 
@@ -1009,7 +1028,8 @@ export function ContractWizard() {
                     }
                   </p>
                 </div>
-                {(!isDraft || formData.files.length === 0) && (
+                {/* 非草稿模式或没有文件时显示上传按钮 */}
+                {(!isDraft || formData.files.length === 0) ? (
                   <Button
                     className="mt-4"
                     variant="outline"
@@ -1025,6 +1045,38 @@ export function ContractWizard() {
                       <>
                         <Upload className="h-4 w-4 mr-2" />
                         选择文件
+                      </>
+                    )}
+                  </Button>
+                ) : (
+                  /* 草稿模式下显示重新上传按钮 */
+                  <Button
+                    className="mt-4"
+                    variant="outline"
+                    onClick={() => {
+                      // 删除现有文件并重置状态
+                      setFormData(prev => ({
+                        ...prev,
+                        files: [],
+                        fileUuid: '',
+                        currentTaskId: ''
+                      }));
+                      // 清空文件输入框
+                      if (fileInputRef.current) {
+                        fileInputRef.current.value = '';
+                      }
+                    }}
+                    disabled={isSubmitting}
+                  >
+                    {isSubmitting ? (
+                      <>
+                        <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-blue-600 mr-2"></div>
+                        处理中...
+                      </>
+                    ) : (
+                      <>
+                        <Upload className="h-4 w-4 mr-2" />
+                        重新上传
                       </>
                     )}
                   </Button>

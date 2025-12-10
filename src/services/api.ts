@@ -523,6 +523,22 @@ export async function getTasks(params?: {
 
 
 /**
+ * 删除审查任务
+ * @param contractTaskId 合同任务ID
+ * @returns Promise<boolean> 删除结果
+ */
+export async function deleteReviewTask(contractTaskId: string): Promise<boolean> {
+  try {
+    // 使用审查引擎的前缀路径
+    const response = await http.delete(`${API_CONFIG.PREFIX_REVIEW_ENGINE}/tasks/${contractTaskId}`);
+    return response;
+  } catch (error) {
+    console.error('删除任务失败:', error);
+    throw error;
+  }
+}
+
+/**
  * 重试失败的条款
  * @param taskId 任务ID
  * @param clauseIds 条款ID列表
@@ -538,9 +554,9 @@ export async function retryFailedClauses(taskId: string, clauseIds: string[]): P
   // return response.ok;
 
   console.log('API调用: 重试失败的条款', { taskId, clauseIds });
-  
+
   await new Promise(resolve => setTimeout(resolve, 1000));
-  
+
   return true;
 }
 
