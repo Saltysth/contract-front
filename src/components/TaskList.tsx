@@ -106,9 +106,11 @@ export function TaskList() {
         if (taskHistoryResponse.tasks) {
           const adaptedTasks = taskHistoryResponse.tasks.map(task => {
             // 计算单个任务的持续时间（分钟）
+            // 使用startTime作为开始时间，如果没有则使用createdTime
+            const startTimeStr = task.startTime || task.createdTime;
             const duration = task.completedAt
-              ? Math.round((new Date(task.completedAt).getTime() - new Date(task.startTime).getTime()) / (1000 * 60))
-              : 0;
+              ? Math.max(0, Math.round((new Date(task.completedAt).getTime() - new Date(startTimeStr).getTime()) / (1000 * 60)))
+              : null;
 
             return {
               id: task.taskId,
@@ -169,9 +171,11 @@ export function TaskList() {
         if (taskHistoryResponse.tasks) {
           const adaptedTasks = taskHistoryResponse.tasks.map(task => {
             // 计算单个任务的持续时间（分钟）
+            // 使用startTime作为开始时间，如果没有则使用createdTime
+            const startTimeStr = task.startTime || task.createdTime;
             const duration = task.completedAt
-              ? Math.round((new Date(task.completedAt).getTime() - new Date(task.startTime).getTime()) / (1000 * 60))
-              : 0;
+              ? Math.max(0, Math.round((new Date(task.completedAt).getTime() - new Date(startTimeStr).getTime()) / (1000 * 60)))
+              : null;
 
             return {
               id: task.taskId,
@@ -280,9 +284,11 @@ export function TaskList() {
       if (taskHistoryResponse.tasks) {
         const adaptedTasks = taskHistoryResponse.tasks.map(task => {
           // 计算单个任务的持续时间（分钟）
+          // 使用startTime作为开始时间，如果没有则使用createdTime
+          const startTimeStr = task.startTime || task.createdTime;
           const duration = task.completedAt
-            ? Math.round((new Date(task.completedAt).getTime() - new Date(task.startTime).getTime()) / (1000 * 60))
-            : 0;
+            ? Math.max(0, Math.round((new Date(task.completedAt).getTime() - new Date(startTimeStr).getTime()) / (1000 * 60)))
+            : null;
 
           return {
             id: task.taskId,

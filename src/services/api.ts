@@ -157,41 +157,82 @@ export interface ReviewClause {
   aiAnalysis?: string;
 }
 
-export interface ReportData {
+// ==================== 报告相关类型定义 ====================
+
+export type RiskLevel = 'NO_RISK' | 'LOW' | 'MEDIUM' | 'HIGH' | 'CRITICAL';
+export type FindingType = 'risk' | 'warning' | 'info' | 'suggestion';
+export type SectionKind = 'overview' | 'payment' | 'delivery' | 'liability' | 
+  'termination' | 'intellectual_property' | 'confidentiality' | 
+  'dispute_resolution' | 'general' | 'other';
+export type EvidenceType = 'rule' | 'analysis' | 'benchmark' | 'knowledge';
+export type EvidenceSource = 'system-rules' | 'ai-analysis' | 
+  'benchmark-database' | 'legal-knowledge-base' | 
+  'industry-standards' | 'project-management-knowledge';
+
+export interface Location {
+  page?: number;
+  clause?: string;
+  line?: number;
+}
+
+export interface Finding {
   id: string;
-  taskId: string;
-  contractTitle: string;
-  riskLevel: 'high' | 'medium' | 'low';
-  summary: string;
-  createdAt: string;
-  statistics: {
-    totalClauses: number;
-    reviewed: number;
-    high: number;
-    medium: number;
-    low: number;
-    noIssue: number;
-    keyFindings: string[];
-    recommendations: string[];
-  };
-  sections: ReportSection[];
+  type: FindingType;
+  description: string;
+  severity: RiskLevel;
+  evidence: string[];
+  location?: Location;
+  clauseText?: string;
 }
 
 export interface ReportSection {
   id: string;
   title: string;
-  kind: string;
-  riskLevel: 'high' | 'medium' | 'low';
+  kind: SectionKind;
+  riskLevel: RiskLevel;
   summary: string;
   findings: Finding[];
   recommendations: string[];
 }
 
-export interface Finding {
-  type: 'risk' | 'warning' | 'info' | 'suggestion';
+export interface Statistics {
+  totalClauses: number;
+  reviewed: number;
+  critical: number;
+  high: number;
+  medium: number;
+  low: number;
+  noIssue: number;
+  keyFindings: string[];
+  recommendations: string[];
+}
+
+export interface Evidence {
+  id: string;
+  title: string;
+  type: EvidenceType;
   description: string;
-  severity: 'high' | 'medium' | 'low';
-  evidence: string[];
+  content: string;
+  source: EvidenceSource;
+  version?: string;
+  modelVersion?: string;
+  industry?: string;
+  sampleSize?: number;
+  references?: string[];
+  standard?: string;
+}
+
+export interface ReportData {
+  id: string;
+  taskId: number;  // 后端taskId是Long类型
+  contractTitle: string;
+  riskLevel: RiskLevel;
+  summary: string;
+  createdAt: string;
+  updatedAt: string;
+  statistics: Statistics;
+  ruleResults: ReportSection[];  // 注意：后端返回字段名是 ruleResults
+  evidences: Record<string, Evidence>;  // 证据库，key为证据ID
 }
 
 export interface ArticleComparison {
@@ -584,61 +625,208 @@ export async function retryFailedClauses(taskId: string, clauseIds: string[]): P
  * @returns Promise<ReportData> 报告数据
  */
 export async function getReport(taskId: string): Promise<ReportData> {
-  // TODO: 实际实现
-  // const response = await fetch(`/api/reports/${taskId}`);
-  // return response.json();
-
-  console.log('API调用: 获取审查报告', { taskId });
-  
-  await new Promise(resolve => setTimeout(resolve, 500));
-  
-  return {
-    id: 'report-001',
-    taskId: taskId,
-    contractTitle: '软件采购合同-A公司',
-    riskLevel: 'medium',
-    summary: '合同整体风险水平为中等，主要问题集中在付款条款和责任限制方面。',
-    createdAt: '2025-09-11T11:15:00Z',
-    statistics: {
-      totalClauses: 24,
-      reviewed: 24,
-      high: 2,
-      medium: 5,
-      low: 8,
-      noIssue: 9,
-      keyFindings: [
-        '付款期限超过90天存在现金流风险',
-        '责任上限条款缺失',
-        '终止通知期符合行业标准'
-      ],
-      recommendations: [
-        '建议将付款期限调整为60天以内',
-        '增加责任上限条款保护',
-        '完善知识产权归属约定'
-      ]
-    },
-    sections: [
-      {
-        id: 'payment',
-        title: '付款条款审查',
-        kind: 'payment',
-        riskLevel: 'high',
-        summary: '付款条款存在较高风险，主要体现在付款期限过长和违约金条款缺失。',
-        findings: [
-          {
-            type: 'risk',
-            description: '付款期限超过90天，可能影响现金流',
-            severity: 'high',
-            evidence: ['rule-payment-001', 'cashflow-analysis'],
-          }
+  if (API_CONFIG.USE_MOCK) {
+    console.log('API调用: 获取审查报告（模拟）', { taskId });
+    
+    await new Promise(resolve => setTimeout(resolve, 500));
+    
+    // 模拟数据保持兼容新结构
+    return {
+      id: 'report-001',
+      taskId: parseInt(taskId) || 1,
+      contractTitle: '软件采购合同-A公司',
+      riskLevel: 'MEDIUM',
+      summary: '合同整体风险水平为中等，主要问题集中在付款条款和责任限制方面。',
+      createdAt: '2025-09-11T11:15:00Z',
+      updatedAt: '2025-09-11T11:15:00Z',
+      statistics: {
+        totalClauses: 24,
+        reviewed: 24,
+        critical: 1,
+        high: 1,
+        medium: 2,
+        low: 2,
+        noIssue: 1,
+        keyFindings: [
+          '付款条款存在较高风险，付款期限过长',
+          '数据安全条款缺失关键保护措施',
+          '责任条款缺少上限设置'
         ],
         recommendations: [
-          '建议将付款期限调整为60天以内',
-          '增加逾期付款违约金条款',
+          '优先处理数据安全条款的合规性问题',
+          '调整付款期限至合理范围',
+          '增加责任上限条款'
         ]
+      },
+      ruleResults: [
+        {
+          id: 'overview',
+          title: '审查概览',
+          kind: 'overview',
+          riskLevel: 'MEDIUM',
+          summary: '合同整体结构完整，条款表述清晰，但在付款和责任方面存在中等风险。',
+          findings: [
+            {
+              id: 'finding-001',
+              type: 'info',
+              description: '合同结构完整，包含必要的基础条款',
+              severity: 'LOW',
+              evidence: ['structure-analysis'],
+            }
+          ],
+          recommendations: [
+            '建议重点关注高风险条款的修改',
+            '考虑增加风险防控条款'
+          ]
+        },
+        {
+          id: 'payment',
+          title: '付款条款审查',
+          kind: 'payment',
+          riskLevel: 'HIGH',
+          summary: '付款条款存在较高风险，主要体现在付款期限过长和违约金条款缺失。',
+          findings: [
+            {
+              id: 'finding-002',
+              type: 'risk',
+              description: '付款期限超过90天，可能影响现金流',
+              severity: 'HIGH',
+              evidence: ['rule-payment-001', 'cashflow-analysis'],
+            },
+            {
+              id: 'finding-003',
+              type: 'warning',
+              description: '缺少逾期付款的违约金条款',
+              severity: 'MEDIUM',
+              evidence: ['rule-payment-002'],
+            }
+          ],
+          recommendations: [
+            '建议将付款期限调整为60天以内',
+            '增加逾期付款违约金条款',
+          ]
+        },
+        {
+          id: 'delivery',
+          title: '交付条款审查',
+          kind: 'delivery',
+          riskLevel: 'LOW',
+          summary: '交付条款整体风险较低，时间安排合理，验收标准明确。',
+          findings: [
+            {
+              id: 'finding-004',
+              type: 'info',
+              description: '交付时间安排合理',
+              severity: 'LOW',
+              evidence: ['timeline-analysis'],
+            }
+          ],
+          recommendations: [
+            '建议增加分阶段交付的里程碑',
+          ]
+        },
+        {
+          id: 'liability',
+          title: '责任条款审查',
+          kind: 'liability',
+          riskLevel: 'MEDIUM',
+          summary: '责任条款存在中等风险，责任分配基本合理但缺少责任上限设置。',
+          findings: [
+            {
+              id: 'finding-005',
+              type: 'warning',
+              description: '缺少责任上限条款',
+              severity: 'MEDIUM',
+              evidence: ['liability-cap-analysis'],
+            }
+          ],
+          recommendations: [
+            '建议增加责任上限条款',
+          ]
+        },
+        {
+          id: 'termination',
+          title: '终止条款审查',
+          kind: 'termination',
+          riskLevel: 'LOW',
+          summary: '终止条款风险较低，终止条件和程序设置合理。',
+          findings: [
+            {
+              id: 'finding-006',
+              type: 'info',
+              description: '终止通知期设置合理',
+              severity: 'LOW',
+              evidence: ['notice-period-check'],
+            }
+          ],
+          recommendations: [
+            '建议明确终止后的资料返还义务',
+          ]
+        },
+        {
+          id: 'data-security',
+          title: '数据安全条款审查',
+          kind: 'confidentiality',
+          riskLevel: 'CRITICAL',
+          summary: '数据安全条款存在严重风险，缺少必要的数据保护和隐私合规条款。',
+          findings: [
+            {
+              id: 'finding-007',
+              type: 'risk',
+              description: '缺少个人信息保护条款，可能违反《个人信息保护法》',
+              severity: 'CRITICAL',
+              evidence: ['legal-compliance-check'],
+            },
+            {
+              id: 'finding-008',
+              type: 'risk',
+              description: '数据泄露责任划分不明确',
+              severity: 'HIGH',
+              evidence: ['security-analysis'],
+            }
+          ],
+          recommendations: [
+            '立即补充个人信息保护条款',
+            '明确数据安全责任分配',
+          ]
+        },
+        {
+          id: 'general-terms',
+          title: '一般条款审查',
+          kind: 'general',
+          riskLevel: 'NO_RISK',
+          summary: '一般条款无明显风险，表述清晰完整。',
+          findings: [
+            {
+              id: 'finding-009',
+              type: 'info',
+              description: '通知条款完整，送达方式明确',
+              severity: 'NO_RISK',
+              evidence: ['completeness-check'],
+            }
+          ],
+          recommendations: [
+            '保持现有条款即可'
+          ]
+        }
+      ],
+      evidences: {
+        'rule-payment-001': {
+          id: 'rule-payment-001',
+          title: '付款期限规则',
+          type: 'rule',
+          description: '系统内置规则：付款期限不应超过90天',
+          content: '根据行业最佳实践，B2B合同的付款期限通常设置在30-90天之间。',
+          source: 'system-rules'
+        }
       }
-    ]
-  };
+    };
+  }
+
+  // 真实API调用
+  return http.get<ReportData>(getApiUrl(`/cre/api/v1/contract-review/reports/${taskId}`), {
+    auth: true
+  });
 }
 
 /**

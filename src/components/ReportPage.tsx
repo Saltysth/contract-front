@@ -41,45 +41,54 @@ import {
   User
 } from 'lucide-react';
 // API调用: 引入报告和AI对话相关API函数
-import { getReport, exportReport, sendChatMessage, getChatHistory, ReportData } from '../services/api';
+import { 
+  getReport, 
+  exportReport, 
+  sendChatMessage, 
+  getChatHistory, 
+  ReportData, 
+  RiskLevel,
+  ReportSection,
+  Evidence 
+} from '../services/api';
+import { 
+  getRiskBadgeColor, 
+  getRiskLabel, 
+  getFindingTypeColor, 
+  getFindingTypeLabel,
+  getEvidenceTypeLabel 
+} from '../utils/riskLevelUtils';
 
 const mockReportData = {
   id: 'report-001',
-  taskId: 'task-001',
+  taskId: 1,
   contractTitle: '软件采购合同-A公司',
-  riskLevel: 'medium',
+  riskLevel: 'MEDIUM' as RiskLevel,
   summary: '合同整体风险水平为中等，主要问题集中在付款条款和责任限制方面，建议重点关注第3条和第8条的修改。',
   createdAt: '2025-09-11T11:15:00Z',
+  updatedAt: '2025-09-11T11:15:00Z',
   statistics: {
     totalClauses: 24,
     reviewed: 24,
-    high: 2,
-    medium: 5,
-    low: 8,
-    noIssue: 9,
-    keyFindings: [
-      '付款期限超过90天存在现金流风险',
-      '责任上限条款缺失',
-      '终止通知期符合行业标准'
-    ],
-    recommendations: [
-      '建议将付款期限调整为60天以内',
-      '增加责任上限条款保护',
-      '完善知识产权归属约定'
-    ]
+    critical: 1,
+    high: 1,
+    medium: 2,
+    low: 2,
+    noIssue: 1
   },
-  sections: [
+  ruleResults: [
     {
       id: 'overview',
       title: '审查概览',
-      kind: 'overview',
-      riskLevel: 'medium',
+      kind: 'overview' as const,
+      riskLevel: 'MEDIUM' as RiskLevel,
       summary: '合同整体结构完整，条款表述清晰，但在付款和责任方面存在中等风险。',
       findings: [
         {
-          type: 'info',
+          id: 'finding-001',
+          type: 'info' as const,
           description: '合同结构完整，包含必要的基础条款',
-          severity: 'low',
+          severity: 'LOW' as RiskLevel,
           evidence: ['structure-analysis', 'completeness-check']
         }
       ],
@@ -91,26 +100,29 @@ const mockReportData = {
     {
       id: 'payment',
       title: '付款条款审查',
-      kind: 'payment',
-      riskLevel: 'high',
+      kind: 'payment' as const,
+      riskLevel: 'HIGH' as RiskLevel,
       summary: '付款条款存在较高风险，主要体现在付款期限过长和违约金条款缺失。',
       findings: [
         {
-          type: 'risk',
+          id: 'finding-002',
+          type: 'risk' as const,
           description: '付款期限超过90天，可能影响现金流',
-          severity: 'high',
+          severity: 'HIGH' as RiskLevel,
           evidence: ['rule-payment-001', 'cashflow-analysis', 'industry-benchmark']
         },
         {
-          type: 'warning',
+          id: 'finding-003',
+          type: 'warning' as const,
           description: '缺少逾期付款的违约金条款',
-          severity: 'medium',
+          severity: 'MEDIUM' as RiskLevel,
           evidence: ['rule-payment-002', 'legal-best-practices']
         },
         {
-          type: 'info',
+          id: 'finding-004',
+          type: 'info' as const,
           description: '付款方式和账户信息表述清晰',
-          severity: 'low',
+          severity: 'LOW' as RiskLevel,
           evidence: ['clarity-check']
         }
       ],
@@ -124,26 +136,29 @@ const mockReportData = {
     {
       id: 'delivery',
       title: '交付条款审查',
-      kind: 'delivery',
-      riskLevel: 'low',
+      kind: 'delivery' as const,
+      riskLevel: 'LOW' as RiskLevel,
       summary: '交付条款整体风险较低，时间安排合理，验收标准明确。',
       findings: [
         {
-          type: 'info',
+          id: 'finding-005',
+          type: 'info' as const,
           description: '交付时间安排合理，符合项目实际情况',
-          severity: 'low',
+          severity: 'LOW' as RiskLevel,
           evidence: ['timeline-analysis', 'feasibility-check']
         },
         {
-          type: 'info',
+          id: 'finding-006',
+          type: 'info' as const,
           description: '验收标准明确，便于执行',
-          severity: 'low',
+          severity: 'LOW' as RiskLevel,
           evidence: ['acceptance-standards', 'clarity-check']
         },
         {
-          type: 'suggestion',
+          id: 'finding-007',
+          type: 'suggestion' as const,
           description: '可考虑增加分阶段交付的里程碑设置',
-          severity: 'low',
+          severity: 'LOW' as RiskLevel,
           evidence: ['project-management-best-practices']
         }
       ],
@@ -156,20 +171,22 @@ const mockReportData = {
     {
       id: 'liability',
       title: '责任条款审查',
-      kind: 'liability',
-      riskLevel: 'medium',
+      kind: 'liability' as const,
+      riskLevel: 'MEDIUM' as RiskLevel,
       summary: '责任条款存在中等风险，责任分配基本合理但缺少责任上限设置。',
       findings: [
         {
-          type: 'warning',
+          id: 'finding-008',
+          type: 'warning' as const,
           description: '缺少责任上限条款，可能面临无限责任风险',
-          severity: 'medium',
+          severity: 'MEDIUM' as RiskLevel,
           evidence: ['liability-cap-analysis', 'risk-assessment']
         },
         {
-          type: 'info',
+          id: 'finding-009',
+          type: 'info' as const,
           description: '违约责任条款表述清晰',
-          severity: 'low',
+          severity: 'LOW' as RiskLevel,
           evidence: ['clarity-check', 'legal-review']
         }
       ],
@@ -182,20 +199,22 @@ const mockReportData = {
     {
       id: 'termination',
       title: '终止条款审查',
-      kind: 'termination',
-      riskLevel: 'low',
+      kind: 'termination' as const,
+      riskLevel: 'LOW' as RiskLevel,
       summary: '终止条款风险较低，终止条件和程序设置合理。',
       findings: [
         {
-          type: 'info',
+          id: 'finding-010',
+          type: 'info' as const,
           description: '终止通知期设置合理（30天）',
-          severity: 'low',
+          severity: 'LOW' as RiskLevel,
           evidence: ['notice-period-check', 'industry-standard']
         },
         {
-          type: 'info',
+          id: 'finding-011',
+          type: 'info' as const,
           description: '终止条件明确，程序完善',
-          severity: 'low',
+          severity: 'LOW' as RiskLevel,
           evidence: ['termination-conditions', 'procedure-check']
         }
       ],
@@ -203,8 +222,64 @@ const mockReportData = {
         '建议明确终止后的资料返还义务',
         '考虑增加终止补偿条款'
       ]
+    },
+    {
+      id: 'data-security',
+      title: '数据安全条款审查',
+      kind: 'confidentiality' as const,
+      riskLevel: 'CRITICAL' as RiskLevel,
+      summary: '数据安全条款存在严重风险，缺少必要的数据保护和隐私合规条款。',
+      findings: [
+        {
+          id: 'finding-012',
+          type: 'risk' as const,
+          description: '缺少个人信息保护条款，可能违反《个人信息保护法》',
+          severity: 'CRITICAL' as RiskLevel,
+          evidence: ['legal-compliance-check', 'data-protection-law']
+        },
+        {
+          id: 'finding-013',
+          type: 'risk' as const,
+          description: '数据泄露责任划分不明确',
+          severity: 'HIGH' as RiskLevel,
+          evidence: ['security-analysis', 'liability-check']
+        }
+      ],
+      recommendations: [
+        '立即补充个人信息保护条款',
+        '明确数据安全责任分配',
+        '增加数据泄露应急处理机制',
+        '确保符合相关法律法规要求'
+      ]
+    },
+    {
+      id: 'general-terms',
+      title: '一般条款审查',
+      kind: 'general' as const,
+      riskLevel: 'NO_RISK' as RiskLevel,
+      summary: '一般条款无明显风险，表述清晰完整。',
+      findings: [
+        {
+          id: 'finding-014',
+          type: 'info' as const,
+          description: '通知条款完整，送达方式明确',
+          severity: 'NO_RISK' as RiskLevel,
+          evidence: ['completeness-check']
+        },
+        {
+          id: 'finding-015',
+          type: 'info' as const,
+          description: '合同变更程序规范',
+          severity: 'NO_RISK' as RiskLevel,
+          evidence: ['procedure-check']
+        }
+      ],
+      recommendations: [
+        '保持现有条款即可'
+      ]
     }
-  ]
+  ],
+  evidences: {}
 };
 
 const evidenceDatabase = {
@@ -256,7 +331,7 @@ export function ReportPage() {
   const [reportData, setReportData] = useState<ReportData | null>(null);
   const [loading, setLoading] = useState(true);
   const [selectedSection, setSelectedSection] = useState('overview');
-  const [riskFilter, setRiskFilter] = useState<string[]>([]);
+  const [riskFilter, setRiskFilter] = useState<RiskLevel[]>([]); // 明确类型
   const [searchTerm, setSearchTerm] = useState('');
   const [showEvidenceDrawer, setShowEvidenceDrawer] = useState(false);
   const [selectedEvidence, setSelectedEvidence] = useState<string | null>(null);
@@ -343,22 +418,45 @@ export function ReportPage() {
     }
   };
 
-  const filteredSections = reportData?.sections?.filter(section => {
-    const matchesSearch = searchTerm === '' || 
-      section.title.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      section.findings.some(f => f.description.toLowerCase().includes(searchTerm.toLowerCase()));
-    
-    const matchesRisk = riskFilter.length === 0 || riskFilter.includes(section.riskLevel);
-    
-    return matchesSearch && matchesRisk;
-  }) || [];
+  // 计算每个风险等级的section数量
+  const getRiskCountFromStatistics = (risk: RiskLevel): number => {
+    if (!reportData?.statistics) return 0;
+    switch (risk) {
+      case 'CRITICAL':
+        return reportData.statistics.critical;
+      case 'HIGH':
+        return reportData.statistics.high;
+      case 'MEDIUM':
+        return reportData.statistics.medium;
+      case 'LOW':
+        return reportData.statistics.low;
+      case 'NO_RISK':
+        return reportData.statistics.noIssue;
+      default:
+        return 0;
+    }
+  };
 
-  const handleRiskFilterChange = (risk: string) => {
-    setRiskFilter(prev => 
-      prev.includes(risk) 
+    const filteredSections = reportData?.ruleResults?.filter(section => {
+        // 搜索匹配
+        const matchesSearch = searchTerm === '' ||
+            section.title.toLowerCase().includes(searchTerm.toLowerCase()) ||
+            section.findings.some(f => f.description.toLowerCase().includes(searchTerm.toLowerCase()));
+
+        // 风险等级匹配 - 如果没有选中任何筛选，显示全部
+        const matchesRisk = riskFilter.length === 0 || riskFilter.includes(section.riskLevel.toLowerCase()) || riskFilter.includes(section.riskLevel.toUpperCase());
+
+        return matchesSearch && matchesRisk;
+    }) || [];
+
+  const handleRiskFilterChange = (risk: RiskLevel) => { // 明确参数类型
+    setRiskFilter(prev => {
+      const newFilter = prev.includes(risk) 
         ? prev.filter(r => r !== risk)
-        : [...prev, risk]
-    );
+        : [...prev, risk];
+      // console.log('Risk filter changed:', { risk, newFilter, riskLevel: risk });
+      return newFilter;
+    });
   };
 
   const handleEvidenceClick = (evidenceId: string) => {
@@ -416,24 +514,6 @@ export function ReportPage() {
       // TODO: 在生产环境中应该显示错误提示
     } finally {
       setIsExporting(false);
-    }
-  };
-
-  const getRiskBadgeColor = (level: string) => {
-    switch (level) {
-      case 'high': return 'bg-red-100 text-red-800 border-red-200';
-      case 'medium': return 'bg-yellow-100 text-yellow-800 border-yellow-200';
-      case 'low': return 'bg-green-100 text-green-800 border-green-200';
-      default: return 'bg-gray-100 text-gray-800 border-gray-200';
-    }
-  };
-
-  const getRiskLabel = (level: string) => {
-    switch (level) {
-      case 'high': return '高风险';
-      case 'medium': return '中风险';
-      case 'low': return '低风险';
-      default: return '未知';
     }
   };
 
@@ -595,19 +675,24 @@ export function ReportPage() {
                     
                     {/* Risk Filter Chips */}
                     <div className="flex flex-wrap gap-2">
-                      {['high', 'medium', 'low'].map(risk => (
-                        <button
-                          key={risk}
-                          onClick={() => handleRiskFilterChange(risk)}
-                          className={`px-2 py-1 rounded-full text-xs border transition-all ${
-                            riskFilter.includes(risk)
-                              ? getRiskBadgeColor(risk) + ' shadow-sm'
-                              : 'bg-gray-100 text-gray-600 border-gray-200 hover:bg-gray-200'
-                          }`}
-                        >
-                          {getRiskLabel(risk)} ({reportData.statistics[risk as keyof typeof reportData.statistics] as number})
-                        </button>
-                      ))}
+                      {['CRITICAL', 'HIGH', 'MEDIUM', 'LOW', 'NO_RISK'].map(risk => {
+                        const riskLevelKey = risk as RiskLevel; // 明确 key 的类型
+                        const count = getRiskCountFromStatistics(riskLevelKey);
+                        const isActive = riskFilter.includes(riskLevelKey);
+                        return (
+                          <button
+                            key={risk}
+                            onClick={() => handleRiskFilterChange(riskLevelKey)} // 传递明确类型的参数
+                            className={`px-2 py-1 rounded-full text-xs border transition-all ${
+                              isActive
+                                ? getRiskBadgeColor(riskLevelKey) + ' shadow-sm'
+                                : 'bg-gray-100 text-gray-600 border-gray-200 hover:bg-gray-200'
+                            }`}
+                          >
+                            {getRiskLabel(riskLevelKey)} ({count})
+                          </button>
+                        );
+                      })}
                     </div>
                   </div>
                 )}
@@ -648,7 +733,7 @@ export function ReportPage() {
                             </div>
                             <div className="flex flex-col items-end space-y-1 ml-2">
                               <Badge className={`${getRiskBadgeColor(section.riskLevel)} text-xs`}>
-                                {section.findings.filter(f => f.severity === 'high').length || ''}
+                                {getRiskLabel(section.riskLevel)}
                               </Badge>
                               {selectedSection === section.id && (
                                 <ChevronRight className="h-3 w-3 text-blue-600" />
@@ -710,22 +795,26 @@ export function ReportPage() {
                         </CardTitle>
                       </CardHeader>
                       <CardContent className="space-y-4">
-                        <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+                        <div className="grid grid-cols-2 md:grid-cols-5 gap-4">
                           <div className="text-center p-4 bg-red-50 rounded-lg border border-red-200">
-                            <div className="text-2xl font-medium text-red-900">{reportData.statistics.high}</div>
-                            <div className="text-red-700 text-sm">高风险</div>
+                            <div className="text-2xl font-medium text-red-900">{reportData.statistics.critical}</div>
+                            <div className="text-red-700 text-sm">严重风险</div>
+                          </div>
+                          <div className="text-center p-4 bg-orange-50 rounded-lg border border-orange-200">
+                            <div className="text-2xl font-medium text-orange-900">{reportData.statistics.high}</div>
+                            <div className="text-orange-700 text-sm">高风险</div>
                           </div>
                           <div className="text-center p-4 bg-yellow-50 rounded-lg border border-yellow-200">
                             <div className="text-2xl font-medium text-yellow-900">{reportData.statistics.medium}</div>
-                            <div className="text-yellow-700 text-sm">中风险</div>
+                            <div className="text-yellow-700 text-sm">中等风险</div>
+                          </div>
+                          <div className="text-center p-4 bg-blue-50 rounded-lg border border-blue-200">
+                            <div className="text-2xl font-medium text-blue-900">{reportData.statistics.low}</div>
+                            <div className="text-blue-700 text-sm">低风险</div>
                           </div>
                           <div className="text-center p-4 bg-green-50 rounded-lg border border-green-200">
-                            <div className="text-2xl font-medium text-green-900">{reportData.statistics.low}</div>
-                            <div className="text-green-700 text-sm">低风险</div>
-                          </div>
-                          <div className="text-center p-4 bg-gray-50 rounded-lg border border-gray-200">
-                            <div className="text-2xl font-medium text-gray-900">{reportData.statistics.noIssue}</div>
-                            <div className="text-gray-700 text-sm">无问题</div>
+                            <div className="text-2xl font-medium text-green-900">{reportData.statistics.noIssue}</div>
+                            <div className="text-green-700 text-sm">无风险</div>
                           </div>
                         </div>
 
@@ -771,7 +860,7 @@ export function ReportPage() {
 
                   {/* Section Content */}
                   {selectedSection !== 'overview' && (() => {
-                    const section = reportData.sections.find(s => s.id === selectedSection);
+                    const section = reportData.ruleResults.find(s => s.id === selectedSection);
                     if (!section) return null;
 
                     return (
@@ -803,16 +892,9 @@ export function ReportPage() {
                                       <div className="flex items-center space-x-2 mb-2">
                                         <Badge 
                                           variant="outline" 
-                                          className={`${
-                                            finding.type === 'risk' ? 'text-red-600 border-red-200' :
-                                            finding.type === 'warning' ? 'text-yellow-600 border-yellow-200' :
-                                            finding.type === 'info' ? 'text-blue-600 border-blue-200' :
-                                            'text-green-600 border-green-200'
-                                          } text-xs`}
+                                          className={`${getFindingTypeColor(finding.type)} text-xs`}
                                         >
-                                          {finding.type === 'risk' ? '风险' :
-                                           finding.type === 'warning' ? '警告' :
-                                           finding.type === 'info' ? '信息' : '建议'}
+                                          {getFindingTypeLabel(finding.type)}
                                         </Badge>
                                         <div className={`h-2 w-2 rounded-full ${
                                           finding.severity === 'high' ? 'bg-red-500' :
@@ -823,17 +905,20 @@ export function ReportPage() {
                                       
                                       {/* Evidence Chips */}
                                       <div className="flex flex-wrap gap-2">
-                                        {finding.evidence.map(evidenceId => (
-                                          <button
-                                            key={evidenceId}
-                                            onClick={() => handleEvidenceClick(evidenceId)}
-                                            className="inline-flex items-center px-2 py-1 bg-gray-100 hover:bg-blue-50 border border-gray-200 hover:border-blue-200 rounded-md text-xs text-gray-700 hover:text-blue-700 transition-colors"
-                                          >
-                                            <BookOpen className="h-3 w-3 mr-1" />
-                                            {evidenceDatabase[evidenceId as keyof typeof evidenceDatabase]?.title || evidenceId}
-                                            <ExternalLink className="h-3 w-3 ml-1" />
-                                          </button>
-                                        ))}
+                                        {finding.evidence.map(evidenceId => {
+                                          const evidence = reportData?.evidences?.[evidenceId] || evidenceDatabase[evidenceId];
+                                          return (
+                                            <button
+                                              key={evidenceId}
+                                              onClick={() => handleEvidenceClick(evidenceId)}
+                                              className="inline-flex items-center px-2 py-1 bg-gray-100 hover:bg-blue-50 border border-gray-200 hover:border-blue-200 rounded-md text-xs text-gray-700 hover:text-blue-700 transition-colors"
+                                            >
+                                              <BookOpen className="h-3 w-3 mr-1" />
+                                              {evidence?.title || evidenceId}
+                                              <ExternalLink className="h-3 w-3 ml-1" />
+                                            </button>
+                                          );
+                                        })}
                                       </div>
                                     </div>
                                   </div>
@@ -1093,17 +1178,17 @@ export function ReportPage() {
               查看选中证据的详细信息和说明
             </SheetDescription>
           </SheetHeader>
-          {selectedEvidence && evidenceDatabase[selectedEvidence as keyof typeof evidenceDatabase] && (
+          {selectedEvidence && (reportData?.evidences?.[selectedEvidence] || evidenceDatabase[selectedEvidence]) && (
             <div className="space-y-4 mt-6">
               {(() => {
-                const evidence = evidenceDatabase[selectedEvidence as keyof typeof evidenceDatabase];
+                const evidence = reportData?.evidences?.[selectedEvidence] || evidenceDatabase[selectedEvidence];
+                if (!evidence) return null;
+                
                 return (
                   <>
                     <div>
                       <Badge variant="outline" className="mb-2">
-                        {evidence.type === 'rule' ? '系统规则' :
-                         evidence.type === 'analysis' ? 'AI分析' :
-                         evidence.type === 'benchmark' ? '基准数据' : '知识库'}
+                        {getEvidenceTypeLabel(evidence.type)}
                       </Badge>
                       <h3 className="font-medium text-lg">{evidence.title}</h3>
                       <p className="text-gray-600 text-sm mt-1">{evidence.description}</p>
@@ -1118,9 +1203,32 @@ export function ReportPage() {
                       </div>
                     </div>
 
+                    {evidence.version && (
+                      <div className="flex items-center space-x-2 text-xs text-gray-500">
+                        <span>版本: {evidence.version}</span>
+                      </div>
+                    )}
+
+                    {evidence.modelVersion && (
+                      <div className="flex items-center space-x-2 text-xs text-gray-500">
+                        <span>模型版本: {evidence.modelVersion}</span>
+                      </div>
+                    )}
+
+                    {evidence.references && evidence.references.length > 0 && (
+                      <div>
+                        <h4 className="font-medium mb-2 text-sm">参考文献</h4>
+                        <ul className="text-xs text-gray-600 space-y-1">
+                          {evidence.references.map((ref, idx) => (
+                            <li key={idx}>• {ref}</li>
+                          ))}
+                        </ul>
+                      </div>
+                    )}
+
                     <div className="flex items-center space-x-2 text-xs text-gray-500">
                       <BookOpen className="h-3 w-3" />
-                      <span>此证据来自系统知识库</span>
+                      <span>来源: {evidence.source}</span>
                     </div>
                   </>
                 );
