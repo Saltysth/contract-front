@@ -31,6 +31,7 @@ import {
   updateClause,
   deleteClause,
   getReviewRuleCategories,
+  checkTaskNameExists,
   type FileUploadResponse,
   type FileInfoResponse,
   type ContractTaskDto,
@@ -240,6 +241,8 @@ export function ContractWizard() {
   const [expandedGroups, setExpandedGroups] = useState<string[]>([]);
   const [showSkip, setShowSkip] = useState(false);
   const [errors, setErrors] = useState<{[key: string]: string}>({});
+  const [isCheckingName, setIsCheckingName] = useState(false);
+  const [titleError, setTitleError] = useState('');
 
   // Clause related state
   const [clauses, setClauses] = useState<ClauseDTO[]>([]);
@@ -664,6 +667,8 @@ export function ContractWizard() {
           newErrors.title = '合同标题为必填项';
         } else if (formData.title.trim().length > 100) {
           newErrors.title = '合同标题不能超过100个字符';
+        } else if (titleError) {
+          newErrors.title = titleError;
         }
         if (formData.files.length === 0) {
           newErrors.files = '请至少上传一个合同文件';
@@ -950,7 +955,47 @@ export function ContractWizard() {
     }
   };
 
+  // 检查任务名称是否重复
+  const checkTaskNameDuplicate = async (taskName: string) => {
+    // 如果名称为空，清除错误
+    if (!taskName.trim()) {
+      setTitleError('');
+      return;
+    }
+
+    // 如果是编辑模式，且名称没有改变，不需要检查
+    if (isDraft && taskName === formData.title && formData.currentTaskId) {
+      setTitleError('');
+      return;
+    }
+
+    setIsCheckingName(true);
+    try {
+      const exists = await checkTaskNameExists(taskName.trim());
+      if (exists) {
+        setTitleError('任务名称已存在，请更换');
+      } else {
+        setTitleError('');
+      }
+    } catch (error) {
+      console.error('检查任务名称失败:', error);
+      // 检查失败时不显示错误，允许继续操作
+      setTitleError('');
+    } finally {
+      setIsCheckingName(false);
+    }
+  };
+
   const handleSubmit = async () => {
+    // 在提交前再次检查名称是否重复
+    if (formData.title.trim()) {
+      await checkTaskNameDuplicate(formData.title);
+      if (titleError) {
+        toast.error(titleError);
+        return;
+      }
+    }
+
     if (!validateStep(currentStep)) return;
 
     setIsSubmitting(true);
@@ -1150,17 +1195,40 @@ export function ContractWizard() {
                 <Label htmlFor="title" className="flex items-center">
                   合同标题 <span className="text-red-500 ml-1">*</span>
                 </Label>
-                <Input
-                  id="title"
-                  value={formData.title}
-                  onChange={(e) => setFormData({...formData, title: e.target.value})}
-                  placeholder="请输入合同标题"
-                  className={`mt-1 ${errors.title ? 'border-red-500' : ''}`}
-                  maxLength={100}
-                  disabled={isSubmitting}
-                />
+                <div className="relative">
+                  <Input
+                    id="title"
+                    value={formData.title}
+                    onChange={(e) => {
+                      setFormData({...formData, title: e.target.value});
+                      // 清除之前的错误提示
+                      if (titleError) setTitleError('');
+                    }}
+                    onKeyPress={(e) => {
+                      if (e.key === 'Enter') {
+                        e.preventDefault();
+                        checkTaskNameDuplicate(e.currentTarget.value);
+                      }
+                    }}
+                    onBlur={(e) => {
+                      checkTaskNameDuplicate(e.currentTarget.value);
+                    }}
+                    placeholder="请输入合同标题"
+                    className={`mt-1 ${(errors.title || titleError) ? 'border-red-500' : ''}`}
+                    maxLength={100}
+                    disabled={isSubmitting}
+                  />
+                  {isCheckingName && (
+                    <div className="absolute right-3 top-1/2 transform -translate-y-1/2">
+                      <Loader2 className="h-4 w-4 text-gray-400 animate-spin" />
+                    </div>
+                  )}
+                </div>
                 <div className="flex justify-between mt-1">
-                  {errors.title && <p className="text-red-500 text-sm">{errors.title}</p>}
+                  <div>
+                    {errors.title && <p className="text-red-500 text-sm">{errors.title}</p>}
+                    {titleError && <p className="text-red-500 text-sm">{titleError}</p>}
+                  </div>
                   <span className="text-gray-400 text-sm ml-auto">{formData.title.length}/100</span>
                 </div>
               </div>

@@ -523,6 +523,22 @@ export async function getTasks(params?: {
 
 
 /**
+ * 检查任务名称是否存在
+ * @param taskName 任务名称
+ * @returns Promise<boolean> 是否存在
+ */
+export async function checkTaskNameExists(taskName: string): Promise<boolean> {
+  try {
+    // 使用审查引擎的前缀路径
+    const response = await http.get(`${API_CONFIG.PREFIX_REVIEW_ENGINE}/tasks/check-name?taskName=${encodeURIComponent(taskName)}`);
+    return response;
+  } catch (error) {
+    console.error('检查任务名称失败:', error);
+    throw error;
+  }
+}
+
+/**
  * 删除审查任务
  * @param contractTaskId 合同任务ID
  * @returns Promise<boolean> 删除结果
