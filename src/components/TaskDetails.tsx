@@ -4,42 +4,22 @@ import { Card, CardContent, CardHeader, CardTitle } from './ui/card';
 import { Button } from './ui/button';
 import { Badge } from './ui/badge';
 import { Progress } from './ui/progress';
-import { Input } from './ui/input';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from './ui/select';
-import { Collapsible, CollapsibleContent, CollapsibleTrigger } from './ui/collapsible';
 import { StatusBadge } from './StatusBadge';
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from './ui/table';
-import { Checkbox } from './ui/checkbox';
-import { Separator } from './ui/separator';
 import { ScrollArea } from './ui/scroll-area';
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetDescription, SheetTrigger } from './ui/sheet';
-import { Tabs, TabsContent, TabsList, TabsTrigger } from './ui/tabs';
+import { Separator } from './ui/separator';
 import {
   RefreshCw,
   ArrowLeft,
   Play,
-  Square,
   FileText,
   Clock,
   CheckCircle,
   XCircle,
-  AlertTriangle,
-  Search,
-  Filter,
-  Download,
-  Eye,
-  EyeOff,
-  RotateCcw,
-  ChevronDown,
-  ChevronUp,
+  Timer,
   Settings,
   Info,
-  Zap,
-  Timer,
-  TrendingUp,
-  AlertCircle,
-  Ban,
-  Target
+  AlertCircle
 } from 'lucide-react';
 import { getTaskDetail, getReviewLog } from '../services/api';
 
@@ -65,80 +45,6 @@ const mockTaskData = {
   },
   estimatedTimeRemaining: '8分钟'
 };
-
-const mockReviewItems = [
-  {
-    id: 'item-001',
-    clauseId: 'clause-payment',
-    clauseTitle: '付款条款 - 第3条',
-    kind: 'payment',
-    status: 'succeeded',
-    duration: 45000,
-    score: 85,
-    findings: ['付款期限合理', '付款方式明确'],
-    evidenceRefs: ['rule-001', 'kb-payment-001'],
-    retryCount: 0,
-    lastError: null,
-    riskLevel: 'medium'
-  },
-  {
-    id: 'item-002',
-    clauseId: 'clause-delivery',
-    clauseTitle: '交付条款 - 第5条',
-    kind: 'delivery',
-    status: 'running',
-    duration: null,
-    score: null,
-    findings: [],
-    evidenceRefs: [],
-    retryCount: 0,
-    lastError: null,
-    riskLevel: null,
-    startedAt: '2025-09-11T11:05:00Z'
-  },
-  {
-    id: 'item-003',
-    clauseId: 'clause-liability',
-    clauseTitle: '责任条款 - 第8��',
-    kind: 'liability',
-    status: 'failed',
-    duration: 12000,
-    score: null,
-    findings: [],
-    evidenceRefs: [],
-    retryCount: 1,
-    lastError: 'AI服务超时，网络连接不稳定',
-    riskLevel: null
-  },
-  {
-    id: 'item-004',
-    clauseId: 'clause-termination',
-    clauseTitle: '终止条款 - 第12条',
-    kind: 'termination',
-    status: 'succeeded',
-    duration: 32000,
-    score: 92,
-    findings: ['终止通知期充分', '终止条件明确'],
-    evidenceRefs: ['rule-003', 'rule-004'],
-    retryCount: 0,
-    lastError: null,
-    riskLevel: 'low'
-  },
-  {
-    id: 'item-005',
-    clauseId: 'clause-confidentiality',
-    clauseTitle: '保密条款 - 第15条',
-    kind: 'confidentiality',
-    status: 'pending',
-    duration: null,
-    score: null,
-    findings: [],
-    evidenceRefs: [],
-    retryCount: 0,
-    lastError: null,
-    riskLevel: null
-  }
-];
 
 const mockTaskLogs = [
   { id: 1, timestamp: '2025-09-11T10:30:00Z', level: 'info', message: '任务创建成功，ID: task-001' },
@@ -166,46 +72,13 @@ const mockConfiguration_DEPRECATED = {
   glossaryEnabled: true
 };
 
-const kindOptions = [
-  { value: 'all', label: '全部类型' },
-  { value: 'payment', label: '付款条款' },
-  { value: 'delivery', label: '交付条款' },
-  { value: 'liability', label: '责任条款' },
-  { value: 'termination', label: '终止条款' },
-  { value: 'confidentiality', label: '保密条款' }
-];
-
-const statusOptions = [
-  { value: 'all', label: '全部状态' },
-  { value: 'pending', label: '待处理' },
-  { value: 'running', label: '执行中' },
-  { value: 'succeeded', label: '已完成' },
-  { value: 'failed', label: '失败' }
-];
-
 export function TaskDetails() {
   const { id } = useParams();
   const navigate = useNavigate();
   const [taskData, setTaskData] = useState<any>(null); // Will be populated from API
-  const [reviewItems, setReviewItems] = useState(mockReviewItems); // Keep mock for now
   const [taskLogs, setTaskLogs] = useState<any[]>([]); // Will be populated from API
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [selectedItems, setSelectedItems] = useState<string[]>([]);
-  const [searchTerm, setSearchTerm] = useState('');
-  const [kindFilter, setKindFilter] = useState('all');
-  const [statusFilter, setStatusFilter] = useState('all');
-  const [visibleColumns, setVisibleColumns] = useState({
-    status: true,
-    kind: true,
-    duration: true,
-    score: true,
-    retryCount: true,
-    actions: true
-  });
-  const [sortField, setSortField] = useState<string>('');
-  const [sortDirection, setSortDirection] = useState<'asc' | 'desc'>('asc');
-  const [expandedRows, setExpandedRows] = useState<string[]>([]);
   const [logFilter, setLogFilter] = useState('all');
 
   // Fetch task detail and logs on component mount
@@ -313,115 +186,9 @@ export function TaskDetails() {
     return 'info';
   };
 
-  const handleRetrySelected = async () => {
-    if (selectedItems.length === 0) return;
-    
-    setLoading(true);
-    try {
-      // Mock retry API call
-      await new Promise(resolve => setTimeout(resolve, 1000));
-      
-      // Update selected items to running status
-      setReviewItems(items => 
-        items.map(item => 
-          selectedItems.includes(item.id) 
-            ? { ...item, status: 'running', lastError: null, startedAt: new Date().toISOString() }
-            : item
-        )
-      );
-      
-      setSelectedItems([]);
-      
-      // Add log entry
-      const newLog = {
-        id: taskLogs.length + 1,
-        timestamp: new Date().toISOString(),
-        level: 'info' as const,
-        message: `手动重试 ${selectedItems.length} 个失败项目`
-      };
-      setTaskLogs(logs => [...logs, newLog]);
-      
-    } catch (error) {
-      console.error('Retry failed:', error);
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  const handleRetryFailed = async () => {
-    const failedItems = reviewItems.filter(item => item.status === 'failed');
-    if (failedItems.length === 0) return;
-    
-    setLoading(true);
-    try {
-      await new Promise(resolve => setTimeout(resolve, 1000));
-      
-      setReviewItems(items =>
-        items.map(item =>
-          item.status === 'failed'
-            ? { ...item, status: 'running', lastError: null, startedAt: new Date().toISOString() }
-            : item
-        )
-      );
-      
-      const newLog = {
-        id: taskLogs.length + 1,
-        timestamp: new Date().toISOString(),
-        level: 'info' as const,
-        message: `批量重试 ${failedItems.length} 个失败项目`
-      };
-      setTaskLogs(logs => [...logs, newLog]);
-      
-    } catch (error) {
-      console.error('Batch retry failed:', error);
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  const filteredItems = reviewItems.filter(item => {
-    const matchesSearch = item.clauseTitle.toLowerCase().includes(searchTerm.toLowerCase()) ||
-                         item.kind.toLowerCase().includes(searchTerm.toLowerCase());
-    const matchesKind = kindFilter === 'all' || item.kind === kindFilter;
-    const matchesStatus = statusFilter === 'all' || item.status === statusFilter;
-    
-    return matchesSearch && matchesKind && matchesStatus;
-  });
-
-  const sortedItems = [...filteredItems].sort((a, b) => {
-    if (!sortField) return 0;
-    
-    let aValue = a[sortField as keyof typeof a];
-    let bValue = b[sortField as keyof typeof b];
-    
-    if (aValue === null || aValue === undefined) aValue = '';
-    if (bValue === null || bValue === undefined) bValue = '';
-    
-    if (typeof aValue === 'string' && typeof bValue === 'string') {
-      return sortDirection === 'asc' 
-        ? aValue.localeCompare(bValue)
-        : bValue.localeCompare(aValue);
-    }
-    
-    if (typeof aValue === 'number' && typeof bValue === 'number') {
-      return sortDirection === 'asc' ? aValue - bValue : bValue - aValue;
-    }
-    
-    return 0;
-  });
-
-  const filteredLogs = taskLogs.filter(log => 
+  const filteredLogs = taskLogs.filter(log =>
     logFilter === 'all' || log.level === logFilter
   );
-
-  const handleSort = (field: string) => {
-    if (sortField === field) {
-      setSortDirection(sortDirection === 'asc' ? 'desc' : 'asc');
-    } else {
-      setSortField(field);
-      setSortDirection('asc');
-    }
-  };
 
   // Show loading state
   if (loading && !taskData) {
@@ -590,43 +357,31 @@ export function TaskDetails() {
               </CardHeader>
               <CardContent>
                 <div className="grid grid-cols-2 gap-4">
-                  <button
-                    onClick={() => setStatusFilter('succeeded')}
-                    className="flex items-center justify-between p-3 bg-green-50 rounded-lg border border-green-200 hover:bg-green-100 transition-colors"
-                  >
+                  <div className="flex items-center justify-between p-3 bg-green-50 rounded-lg border border-green-200">
                     <div>
                       <div className="text-xl font-medium text-green-900">{taskData.stats.completed}</div>
                       <div className="text-green-700 text-sm">已完成</div>
                     </div>
                     <CheckCircle className="h-5 w-5 text-green-600" />
-                  </button>
-                  
-                  <button
-                    onClick={() => setStatusFilter('running')}
-                    className="flex items-center justify-between p-3 bg-blue-50 rounded-lg border border-blue-200 hover:bg-blue-100 transition-colors"
-                  >
+                  </div>
+
+                  <div className="flex items-center justify-between p-3 bg-blue-50 rounded-lg border border-blue-200">
                     <div>
                       <div className="text-xl font-medium text-blue-900">{taskData.stats.running}</div>
                       <div className="text-blue-700 text-sm">执行中</div>
                     </div>
                     <Play className="h-5 w-5 text-blue-600" />
-                  </button>
-                  
-                  <button
-                    onClick={() => setStatusFilter('failed')}
-                    className="flex items-center justify-between p-3 bg-red-50 rounded-lg border border-red-200 hover:bg-red-100 transition-colors"
-                  >
+                  </div>
+
+                  <div className="flex items-center justify-between p-3 bg-red-50 rounded-lg border border-red-200">
                     <div>
                       <div className="text-xl font-medium text-red-900">{taskData.stats.failed}</div>
                       <div className="text-red-700 text-sm">失败</div>
                     </div>
                     <XCircle className="h-5 w-5 text-red-600" />
-                  </button>
-                  
-                  <button
-                    onClick={() => setStatusFilter('pending')}
-                    className="flex items-center justify-between p-3 bg-gray-50 rounded-lg border border-gray-200 hover:bg-gray-100 transition-colors"
-                  >
+                  </div>
+
+                  <div className="flex items-center justify-between p-3 bg-gray-50 rounded-lg border border-gray-200">
                     <div>
                       <div className="text-xl font-medium text-gray-900">
                         {taskData.stats.total - taskData.stats.completed - taskData.stats.running - taskData.stats.failed}
@@ -634,350 +389,13 @@ export function TaskDetails() {
                       <div className="text-gray-700 text-sm">待处理</div>
                     </div>
                     <Clock className="h-5 w-5 text-gray-600" />
-                  </button>
+                  </div>
                 </div>
               </CardContent>
             </Card>
           </div>
 
-          {/* Review Items Table */}
-          <Card>
-            <CardHeader>
-              <div className="flex items-center justify-between">
-                <CardTitle className="text-base">审查项列表</CardTitle>
-                <div className="flex items-center space-x-2">
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    onClick={handleRetryFailed}
-                    disabled={loading || !reviewItems.some(item => item.status === 'failed')}
-                  >
-                    <RotateCcw className="h-4 w-4 mr-2" />
-                    重试失败项
-                  </Button>
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    onClick={handleRetrySelected}
-                    disabled={loading || selectedItems.length === 0}
-                  >
-                    批量重试 ({selectedItems.length})
-                  </Button>
-                  <Sheet>
-                    <SheetTrigger asChild>
-                      <Button variant="outline" size="sm">
-                        <Eye className="h-4 w-4 mr-2" />
-                        列显隐
-                      </Button>
-                    </SheetTrigger>
-                    <SheetContent side="right">
-                      <SheetHeader>
-                        <SheetTitle>列显隐设置</SheetTitle>
-                        <SheetDescription>
-                          选择要在表格中显示或隐藏的列
-                        </SheetDescription>
-                      </SheetHeader>
-                      <div className="space-y-4 mt-4">
-                        {Object.entries(visibleColumns).map(([key, visible]) => (
-                          <div key={key} className="flex items-center justify-between">
-                            <span className="text-sm capitalize">{key}</span>
-                            <Checkbox
-                              checked={visible}
-                              onCheckedChange={(checked) =>
-                                setVisibleColumns(prev => ({ ...prev, [key]: checked as boolean }))
-                              }
-                            />
-                          </div>
-                        ))}
-                      </div>
-                    </SheetContent>
-                  </Sheet>
-                </div>
-              </div>
-              
-              {/* Filters */}
-              <div className="flex items-center space-x-4">
-                <div className="flex-1 max-w-sm">
-                  <div className="relative">
-                    <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-gray-400" />
-                    <Input
-                      placeholder="搜索条款标题或类型..."
-                      value={searchTerm}
-                      onChange={(e) => setSearchTerm(e.target.value)}
-                      className="pl-10"
-                    />
-                  </div>
-                </div>
-                
-                <Select value={kindFilter} onValueChange={setKindFilter}>
-                  <SelectTrigger className="w-40">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {kindOptions.map(option => (
-                      <SelectItem key={option.value} value={option.value}>
-                        {option.label}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-                
-                <Select value={statusFilter} onValueChange={setStatusFilter}>
-                  <SelectTrigger className="w-40">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {statusOptions.map(option => (
-                      <SelectItem key={option.value} value={option.value}>
-                        {option.label}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
-            </CardHeader>
-            <CardContent className="p-0">
-              <div className="border rounded-lg">
-                <Table>
-                  <TableHeader>
-                    <TableRow>
-                      <TableHead className="w-12">
-                        <Checkbox
-                          checked={selectedItems.length === sortedItems.filter(item => item.status === 'failed').length}
-                          onCheckedChange={(checked) => {
-                            if (checked) {
-                              setSelectedItems(sortedItems.filter(item => item.status === 'failed').map(item => item.id));
-                            } else {
-                              setSelectedItems([]);
-                            }
-                          }}
-                        />
-                      </TableHead>
-                      <TableHead>
-                        <button
-                          onClick={() => handleSort('clauseTitle')}
-                          className="flex items-center space-x-1 hover:text-blue-600"
-                        >
-                          <span>条款标题</span>
-                          {sortField === 'clauseTitle' && (
-                            sortDirection === 'asc' ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />
-                          )}
-                        </button>
-                      </TableHead>
-                      {visibleColumns.kind && (
-                        <TableHead>
-                          <button
-                            onClick={() => handleSort('kind')}
-                            className="flex items-center space-x-1 hover:text-blue-600"
-                          >
-                            <span>类型</span>
-                            {sortField === 'kind' && (
-                              sortDirection === 'asc' ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />
-                            )}
-                          </button>
-                        </TableHead>
-                      )}
-                      {visibleColumns.status && (
-                        <TableHead>
-                          <button
-                            onClick={() => handleSort('status')}
-                            className="flex items-center space-x-1 hover:text-blue-600"
-                          >
-                            <span>状态</span>
-                            {sortField === 'status' && (
-                              sortDirection === 'asc' ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />
-                            )}
-                          </button>
-                        </TableHead>
-                      )}
-                      {visibleColumns.duration && <TableHead>耗时</TableHead>}
-                      {visibleColumns.score && (
-                        <TableHead>
-                          <button
-                            onClick={() => handleSort('score')}
-                            className="flex items-center space-x-1 hover:text-blue-600"
-                          >
-                            <span>评分</span>
-                            {sortField === 'score' && (
-                              sortDirection === 'asc' ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />
-                            )}
-                          </button>
-                        </TableHead>
-                      )}
-                      {visibleColumns.retryCount && <TableHead>重试次数</TableHead>}
-                      {visibleColumns.actions && <TableHead>操作</TableHead>}
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
-                    {sortedItems.map((item) => (
-                      <React.Fragment key={item.id}>
-                        <TableRow className={`${expandedRows.includes(item.id) ? 'bg-gray-50' : ''}`}>
-                          <TableCell>
-                            <Checkbox
-                              checked={selectedItems.includes(item.id)}
-                              onCheckedChange={(checked) => {
-                                if (checked) {
-                                  setSelectedItems([...selectedItems, item.id]);
-                                } else {
-                                  setSelectedItems(selectedItems.filter(id => id !== item.id));
-                                }
-                              }}
-                              disabled={item.status !== 'failed'}
-                            />
-                          </TableCell>
-                          <TableCell>
-                            <div className="flex items-center space-x-2">
-                              <button
-                                onClick={() => {
-                                  if (expandedRows.includes(item.id)) {
-                                    setExpandedRows(expandedRows.filter(id => id !== item.id));
-                                  } else {
-                                    setExpandedRows([...expandedRows, item.id]);
-                                  }
-                                }}
-                                className="hover:text-blue-600"
-                              >
-                                {expandedRows.includes(item.id) ? (
-                                  <ChevronDown className="h-4 w-4" />
-                                ) : (
-                                  <ChevronUp className="h-4 w-4" />
-                                )}
-                              </button>
-                              <div>
-                                <div className="font-medium">{item.clauseTitle}</div>
-                                {item.status === 'running' && item.startedAt && (
-                                  <div className="text-xs text-blue-600">
-                                    开始于 {new Date(item.startedAt).toLocaleTimeString()}
-                                  </div>
-                                )}
-                              </div>
-                            </div>
-                          </TableCell>
-                          {visibleColumns.kind && (
-                            <TableCell>
-                              <Badge variant="outline">{item.kind}</Badge>
-                            </TableCell>
-                          )}
-                          {visibleColumns.status && (
-                            <TableCell>
-                              <StatusBadge status={item.status} />
-                            </TableCell>
-                          )}
-                          {visibleColumns.duration && (
-                            <TableCell>
-                              {item.duration ? `${Math.round(item.duration / 1000)}s` : '-'}
-                            </TableCell>
-                          )}
-                          {visibleColumns.score && (
-                            <TableCell>
-                              {item.score ? (
-                                <div className="flex items-center space-x-2">
-                                  <span className="font-medium">{item.score}</span>
-                                  {item.riskLevel && (
-                                    <Badge 
-                                      variant="outline" 
-                                      className={`
-                                        ${item.riskLevel === 'high' ? 'text-red-600 border-red-200' : ''}
-                                        ${item.riskLevel === 'medium' ? 'text-yellow-600 border-yellow-200' : ''}
-                                        ${item.riskLevel === 'low' ? 'text-green-600 border-green-200' : ''}
-                                      `}
-                                    >
-                                      {item.riskLevel === 'high' ? '高风险' : item.riskLevel === 'medium' ? '中风险' : '低风险'}
-                                    </Badge>
-                                  )}
-                                </div>
-                              ) : '-'}
-                            </TableCell>
-                          )}
-                          {visibleColumns.retryCount && (
-                            <TableCell>
-                              {item.retryCount > 0 ? (
-                                <Badge variant="outline" className="text-yellow-600">
-                                  {item.retryCount}次
-                                </Badge>
-                              ) : '0次'}
-                            </TableCell>
-                          )}
-                          {visibleColumns.actions && (
-                            <TableCell>
-                              <div className="flex space-x-1">
-                                {item.status === 'failed' && (
-                                  <Button
-                                    variant="ghost"
-                                    size="sm"
-                                    onClick={() => {
-                                      setReviewItems(items =>
-                                        items.map(i => 
-                                          i.id === item.id 
-                                            ? { ...i, status: 'running', lastError: null, startedAt: new Date().toISOString() }
-                                            : i
-                                        )
-                                      );
-                                    }}
-                                  >
-                                    <RotateCcw className="h-4 w-4" />
-                                  </Button>
-                                )}
-                                <Button variant="ghost" size="sm">
-                                  <Eye className="h-4 w-4" />
-                                </Button>
-                              </div>
-                            </TableCell>
-                          )}
-                        </TableRow>
-                        
-                        {expandedRows.includes(item.id) && (
-                          <TableRow>
-                            <TableCell colSpan={Object.values(visibleColumns).filter(Boolean).length + 2}>
-                              <div className="p-4 bg-gray-50 space-y-3">
-                                {item.findings.length > 0 && (
-                                  <div>
-                                    <h5 className="font-medium text-sm mb-2">发现内容</h5>
-                                    <div className="space-y-1">
-                                      {item.findings.map((finding, index) => (
-                                        <div key={index} className="text-sm text-gray-600 flex items-start">
-                                          <span className="w-2 h-2 bg-blue-600 rounded-full mt-2 mr-2 flex-shrink-0"></span>
-                                          {finding}
-                                        </div>
-                                      ))}
-                                    </div>
-                                  </div>
-                                )}
-                                
-                                {item.evidenceRefs.length > 0 && (
-                                  <div>
-                                    <h5 className="font-medium text-sm mb-2">证据参考</h5>
-                                    <div className="flex flex-wrap gap-1">
-                                      {item.evidenceRefs.map(ref => (
-                                        <Badge key={ref} variant="secondary" className="text-xs">
-                                          {ref}
-                                        </Badge>
-                                      ))}
-                                    </div>
-                                  </div>
-                                )}
-                                
-                                {item.lastError && (
-                                  <div>
-                                    <h5 className="font-medium text-sm mb-2 text-red-600">失败原因</h5>
-                                    <div className="text-sm text-red-600 bg-red-50 p-2 rounded border border-red-200">
-                                      {item.lastError}
-                                    </div>
-                                  </div>
-                                )}
-                              </div>
-                            </TableCell>
-                          </TableRow>
-                        )}
-                      </React.Fragment>
-                    ))}
-                  </TableBody>
-                </Table>
-              </div>
-            </CardContent>
-          </Card>
-
-          {/* Task Logs and Configuration */}
+        {/* Task Logs and Configuration */}
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
             <Card>
               <CardHeader>

@@ -4,29 +4,17 @@ import { Card, CardContent, CardHeader, CardTitle } from './ui/card';
 import { Button } from './ui/button';
 import { Badge } from './ui/badge';
 import { Progress } from './ui/progress';
-import { Input } from './ui/input';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from './ui/select';
 import { StatusBadge } from './StatusBadge';
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from './ui/table';
-import { Checkbox } from './ui/checkbox';
-import { Separator } from './ui/separator';
 import { ScrollArea } from './ui/scroll-area';
-import { 
-  RefreshCw, 
-  ArrowLeft, 
-  Play, 
-  FileText, 
-  Clock, 
-  CheckCircle, 
-  XCircle, 
-  AlertTriangle,
-  Search,
-  RotateCcw,
-  ChevronDown,
-  ChevronUp,
-  Settings,
-  Timer,
-  Target
+import {
+  RefreshCw,
+  ArrowLeft,
+  Play,
+  FileText,
+  Clock,
+  CheckCircle,
+  XCircle,
+  Timer
 } from 'lucide-react';
 
 const mockTaskData = {
@@ -53,40 +41,6 @@ const mockTaskData = {
   estimatedTimeRemaining: '8分钟'
 };
 
-const mockReviewItems = [
-  {
-    id: 'item-001',
-    clauseTitle: '付款条款 - 第3条',
-    kind: 'payment',
-    status: 'succeeded' as const,
-    duration: 45000,
-    score: 85,
-    retryCount: 0,
-    riskLevel: 'medium' as const
-  },
-  {
-    id: 'item-002',
-    clauseTitle: '交付条款 - 第5条',
-    kind: 'delivery',
-    status: 'running' as const,
-    duration: null,
-    score: null,
-    retryCount: 0,
-    riskLevel: null
-  },
-  {
-    id: 'item-003',
-    clauseTitle: '责任条款 - 第8条',
-    kind: 'liability',
-    status: 'failed' as const,
-    duration: 12000,
-    score: null,
-    retryCount: 1,
-    riskLevel: null,
-    lastError: 'AI服务超时，网络连接不稳定'
-  }
-];
-
 const mockTaskLogs = [
   { id: 1, timestamp: '2025-09-11T10:30:00Z', level: 'info', message: '任务创建成功，ID: task-001' },
   { id: 2, timestamp: '2025-09-11T10:32:00Z', level: 'info', message: '开始执行审查任务' },
@@ -98,22 +52,8 @@ export function TaskDetailsSimple() {
   const { id } = useParams();
   const navigate = useNavigate();
   const [loading, setLoading] = useState(false);
-  const [selectedItems, setSelectedItems] = useState<string[]>([]);
-  const [searchTerm, setSearchTerm] = useState('');
-  const [statusFilter, setStatusFilter] = useState('all');
-
-  const filteredItems = mockReviewItems.filter(item => {
-    const matchesSearch = item.clauseTitle.toLowerCase().includes(searchTerm.toLowerCase());
-    const matchesStatus = statusFilter === 'all' || item.status === statusFilter;
-    return matchesSearch && matchesStatus;
-  });
 
   const progressPercentage = (mockTaskData.stats.completed / mockTaskData.stats.total) * 100;
-
-  const handleRetryFailed = async () => {
-    setLoading(true);
-    setTimeout(() => setLoading(false), 1000);
-  };
 
   return (
     <div className="min-h-screen bg-gray-50">
@@ -249,43 +189,31 @@ export function TaskDetailsSimple() {
               </CardHeader>
               <CardContent>
                 <div className="grid grid-cols-2 gap-4">
-                  <button
-                    onClick={() => setStatusFilter('succeeded')}
-                    className="flex items-center justify-between p-3 bg-green-50 rounded-lg border border-green-200 hover:bg-green-100 transition-colors"
-                  >
+                  <div className="flex items-center justify-between p-3 bg-green-50 rounded-lg border border-green-200">
                     <div>
                       <div className="text-xl font-medium text-green-900">{mockTaskData.stats.completed}</div>
                       <div className="text-green-700 text-sm">已完成</div>
                     </div>
                     <CheckCircle className="h-5 w-5 text-green-600" />
-                  </button>
-                  
-                  <button
-                    onClick={() => setStatusFilter('running')}
-                    className="flex items-center justify-between p-3 bg-blue-50 rounded-lg border border-blue-200 hover:bg-blue-100 transition-colors"
-                  >
+                  </div>
+
+                  <div className="flex items-center justify-between p-3 bg-blue-50 rounded-lg border border-blue-200">
                     <div>
                       <div className="text-xl font-medium text-blue-900">{mockTaskData.stats.running}</div>
                       <div className="text-blue-700 text-sm">执行中</div>
                     </div>
                     <Play className="h-5 w-5 text-blue-600" />
-                  </button>
-                  
-                  <button
-                    onClick={() => setStatusFilter('failed')}
-                    className="flex items-center justify-between p-3 bg-red-50 rounded-lg border border-red-200 hover:bg-red-100 transition-colors"
-                  >
+                  </div>
+
+                  <div className="flex items-center justify-between p-3 bg-red-50 rounded-lg border border-red-200">
                     <div>
                       <div className="text-xl font-medium text-red-900">{mockTaskData.stats.failed}</div>
                       <div className="text-red-700 text-sm">失败</div>
                     </div>
                     <XCircle className="h-5 w-5 text-red-600" />
-                  </button>
-                  
-                  <button
-                    onClick={() => setStatusFilter('pending')}
-                    className="flex items-center justify-between p-3 bg-gray-50 rounded-lg border border-gray-200 hover:bg-gray-100 transition-colors"
-                  >
+                  </div>
+
+                  <div className="flex items-center justify-between p-3 bg-gray-50 rounded-lg border border-gray-200">
                     <div>
                       <div className="text-xl font-medium text-gray-900">
                         {mockTaskData.stats.total - mockTaskData.stats.completed - mockTaskData.stats.running - mockTaskData.stats.failed}
@@ -293,128 +221,11 @@ export function TaskDetailsSimple() {
                       <div className="text-gray-700 text-sm">待处理</div>
                     </div>
                     <Clock className="h-5 w-5 text-gray-600" />
-                  </button>
+                  </div>
                 </div>
               </CardContent>
             </Card>
           </div>
-
-          {/* Review Items Table */}
-          <Card>
-            <CardHeader>
-              <div className="flex items-center justify-between">
-                <CardTitle className="text-base">审查项列表</CardTitle>
-                <div className="flex items-center space-x-2">
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    onClick={handleRetryFailed}
-                    disabled={loading}
-                  >
-                    <RotateCcw className="h-4 w-4 mr-2" />
-                    重试失败项
-                  </Button>
-                </div>
-              </div>
-              
-              {/* Filters */}
-              <div className="flex items-center space-x-4">
-                <div className="flex-1 max-w-sm">
-                  <div className="relative">
-                    <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-gray-400" />
-                    <Input
-                      placeholder="搜索条款标题..."
-                      value={searchTerm}
-                      onChange={(e) => setSearchTerm(e.target.value)}
-                      className="pl-10"
-                    />
-                  </div>
-                </div>
-                
-                <Select value={statusFilter} onValueChange={setStatusFilter}>
-                  <SelectTrigger className="w-40">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="all">全部状态</SelectItem>
-                    <SelectItem value="pending">待处理</SelectItem>
-                    <SelectItem value="running">执行中</SelectItem>
-                    <SelectItem value="succeeded">已完成</SelectItem>
-                    <SelectItem value="failed">失败</SelectItem>
-                  </SelectContent>
-                </Select>
-              </div>
-            </CardHeader>
-            <CardContent className="p-0">
-              <div className="border rounded-lg">
-                <Table>
-                  <TableHeader>
-                    <TableRow>
-                      <TableHead>条款标题</TableHead>
-                      <TableHead>类型</TableHead>
-                      <TableHead>状态</TableHead>
-                      <TableHead>耗时</TableHead>
-                      <TableHead>评分</TableHead>
-                      <TableHead>重试次数</TableHead>
-                      <TableHead>操作</TableHead>
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
-                    {filteredItems.map((item) => (
-                      <TableRow key={item.id}>
-                        <TableCell>
-                          <div className="font-medium">{item.clauseTitle}</div>
-                        </TableCell>
-                        <TableCell>
-                          <Badge variant="outline">{item.kind}</Badge>
-                        </TableCell>
-                        <TableCell>
-                          <StatusBadge status={item.status} />
-                        </TableCell>
-                        <TableCell>
-                          {item.duration ? `${Math.round(item.duration / 1000)}s` : '-'}
-                        </TableCell>
-                        <TableCell>
-                          {item.score ? (
-                            <div className="flex items-center space-x-2">
-                              <span className="font-medium">{item.score}</span>
-                              {item.riskLevel && (
-                                <Badge 
-                                  variant="outline" 
-                                  className={
-                                    item.riskLevel === 'high' ? 'text-red-600 border-red-200' :
-                                    item.riskLevel === 'medium' ? 'text-yellow-600 border-yellow-200' :
-                                    'text-green-600 border-green-200'
-                                  }
-                                >
-                                  {item.riskLevel === 'high' ? '高风险' : 
-                                   item.riskLevel === 'medium' ? '中风险' : '低风险'}
-                                </Badge>
-                              )}
-                            </div>
-                          ) : '-'}
-                        </TableCell>
-                        <TableCell>
-                          {item.retryCount > 0 ? (
-                            <Badge variant="outline" className="text-yellow-600">
-                              {item.retryCount}次
-                            </Badge>
-                          ) : '0次'}
-                        </TableCell>
-                        <TableCell>
-                          {item.status === 'failed' && (
-                            <Button variant="ghost" size="sm">
-                              <RotateCcw className="h-4 w-4" />
-                            </Button>
-                          )}
-                        </TableCell>
-                      </TableRow>
-                    ))}
-                  </TableBody>
-                </Table>
-              </div>
-            </CardContent>
-          </Card>
 
           {/* Task Logs */}
           <Card>
