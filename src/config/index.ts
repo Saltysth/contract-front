@@ -17,8 +17,8 @@ const getEnv = (key: string, defaultValue: string = ''): string => {
  */
 export const API_CONFIG = {
   // API基础URL - 根据环境自动切换
-  BASE_URL: getEnv('VITE_API_BASE_URL', 'http://49.234.23.207:9090'),
-  // BASE_URL: getEnv('VITE_API_BASE_URL', 'http://localhost:9090'),
+  // BASE_URL: getEnv('VITE_API_BASE_URL', 'http://49.234.23.207:9090'),
+  BASE_URL: getEnv('VITE_API_BASE_URL', 'http://localhost:9090'),
 
   // API超时时间（毫秒）
   TIMEOUT: 30000,
@@ -221,6 +221,20 @@ export const BUSINESS_CONSTANTS = {
     completed: '已完成',
     failed: '失败',
     retrying: '重试中',
+  },
+
+  // 合同审查类型
+  CONTRACT_REVIEW_TYPES: {
+    FULL_REVIEW: 'FULL_REVIEW',
+    PARTIAL_REVIEW: 'PARTIAL_REVIEW',
+    CUSTOM_REVIEW: 'CUSTOM_REVIEW',
+  },
+
+  // 合同审查类型标签
+  CONTRACT_REVIEW_TYPE_LABELS: {
+    FULL_REVIEW: '全量审查',
+    PARTIAL_REVIEW: '部分审查',
+    CUSTOM_REVIEW: '个性化审查',
   },
   
   // 风险等级

@@ -1163,12 +1163,15 @@ export interface TaskStatusResponse {
 
 // 任务历史接口请求参数
 export interface TaskHistoryRequest {
-  page?: number;
-  size?: number;
-  status?: string;
+  pageNum?: number;
+  pageSize?: number;
+  taskName?: string;
   contractType?: string;
+  taskStatus?: string;
   startDate?: string;
   endDate?: string;
+  sort?: string;
+  direction?: string;
 }
 
 // 任务详情响应类型 - 根据新的API返回格式定义
@@ -1433,8 +1436,8 @@ export async function getTaskDetail(taskId: string): Promise<TaskDetailResponse>
 
     return {
       taskId,
-      taskName: 'Contract Review Task - CLASSIFICATION',
-      taskType: 'CLASSIFICATION',
+      taskName: 'Contract Review Task - FULL_REVIEW',
+      taskType: 'FULL_REVIEW',
       status: 'DRAFT',
       configuration: {
         retryPolicy: {

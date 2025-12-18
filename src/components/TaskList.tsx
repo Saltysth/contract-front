@@ -34,6 +34,8 @@ import {
   TaskHistoryResponse,
   TaskHistoryItem
 } from '../services/api';
+// 引入配置常量
+import { BUSINESS_CONSTANTS } from '../config';
 
 export function TaskList() {
   // API集成: 任务列表状态管理
@@ -73,21 +75,23 @@ export function TaskList() {
           getContractTypesForTaskList(),
           getTaskStatuses(),
           getTaskHistory({
-            page: 0,
-            size: 50,
-            status: status && status !== 'all' ? status : undefined,
-            contractType: contractType && contractType !== 'all' ? contractType : undefined
+            pageNum: 0,
+            pageSize: 50,
+            taskStatus: status && status !== 'all' ? status : undefined,
+            contractType: contractType && contractType !== 'all' ? contractType : undefined,
+            sort: 'createdTime',
+            direction: 'desc'
           })
         ]);
 
-        // 设置合同类型数据 - 使用英文值，中文显示
+        // 设置合同类型数据 - 使用后端定义的枚举值
         const contractTypeMapping = [
-          { value: 'FULL_REVIEW', label: '全面审查' },
-          { value: 'CLASSIFICATION', label: '分类审查' },
-          { value: 'PARTIAL_REVIEW', label: '部分审查' }
+          { value: BUSINESS_CONSTANTS.CONTRACT_REVIEW_TYPES.FULL_REVIEW, label: BUSINESS_CONSTANTS.CONTRACT_REVIEW_TYPE_LABELS.FULL_REVIEW },
+          { value: BUSINESS_CONSTANTS.CONTRACT_REVIEW_TYPES.PARTIAL_REVIEW, label: BUSINESS_CONSTANTS.CONTRACT_REVIEW_TYPE_LABELS.PARTIAL_REVIEW },
+          { value: BUSINESS_CONSTANTS.CONTRACT_REVIEW_TYPES.CUSTOM_REVIEW, label: BUSINESS_CONSTANTS.CONTRACT_REVIEW_TYPE_LABELS.CUSTOM_REVIEW }
         ];
         // 提取值用于筛选
-        const contractTypes = contractTypeMapping.map(type => type.value);
+        const contractTypes = Object.values(BUSINESS_CONSTANTS.CONTRACT_REVIEW_TYPES);
         setContractTypes(contractTypes);
         setContractTypeMapping(contractTypeMapping);
 
@@ -151,17 +155,24 @@ export function TaskList() {
 
   // 当筛选条件变化时重新获取任务历史
   useEffect(() => {
+    // 跳过初始化调用，因为已经在initializeData中处理了
+    // 使用一个标志来跟踪是否是初始化调用
+    const isInitialMount = tasks.length === 0 && statusFilter === 'all' && typeFilter === 'all';
+    if (isInitialMount) return;
+
     const fetchFilteredTasks = async () => {
       try {
         setLoading(true);
 
         const params: any = {
-          page: 0,
-          size: 50
+          pageNum: 0,
+          pageSize: 50,
+          sort: 'createdTime',
+          direction: 'desc'
         };
 
         if (statusFilter && statusFilter !== 'all') {
-          params.status = statusFilter;
+          params.taskStatus = statusFilter;
         }
         if (typeFilter && typeFilter !== 'all') {
           params.contractType = typeFilter;
@@ -204,10 +215,7 @@ export function TaskList() {
       }
     };
 
-    // 避免初始化时的重复调用
-    if (tasks.length > 0 || statusFilter !== 'all' || typeFilter !== 'all') {
-      fetchFilteredTasks();
-    }
+    fetchFilteredTasks();
   }, [statusFilter, typeFilter]);
 
   if (loading) {
@@ -221,13 +229,14 @@ export function TaskList() {
     );
   }
 
-  // TODO 改成后端，目前为前端搜索过滤（仅在客户端搜索，不影响后端分页）
+  // 注意：前端不再进行过滤，所有过滤逻辑通过后端API处理
+  // 搜索功能也将在后续后端支持后移除
   const filteredTasks = tasks.filter(task => {
     const matchesSearch = searchQuery === '' ||
       task.taskName.toLowerCase().includes(searchQuery.toLowerCase()) ||
       task.contractType.toLowerCase().includes(searchQuery.toLowerCase());
 
-    return matchesSearch; // status和type的过滤已经在后端API中处理了
+    return matchesSearch;
   });
 
   const formatTime = (dateString: string) => {
@@ -269,12 +278,14 @@ export function TaskList() {
 
       // 重新加载任务列表以获取最新数据
       const params: any = {
-        page: 0,
-        size: 50
+        pageNum: 0,
+        pageSize: 50,
+        sort: 'createdTime',
+        direction: 'desc'
       };
 
       if (statusFilter && statusFilter !== 'all') {
-        params.status = statusFilter;
+        params.taskStatus = statusFilter;
       }
       if (typeFilter && typeFilter !== 'all') {
         params.contractType = typeFilter;
