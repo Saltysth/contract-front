@@ -46,7 +46,7 @@ export const APP_CONFIG = {
   APP_VERSION: '1.0.0',
   
   // 应用描述
-  APP_DESCRIPTION: 'Enterprise Edition',
+  APP_DESCRIPTION: 'Demo Edition',
   
   // 默认分页大小
   DEFAULT_PAGE_SIZE: 10,

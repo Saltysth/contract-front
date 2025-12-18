@@ -4,11 +4,11 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from './ui/
 import { Button } from './ui/button';
 import { Badge } from './ui/badge';
 import { Progress } from './ui/progress';
-import { 
-  FileText, 
-  Clock, 
-  CheckCircle, 
-  AlertTriangle, 
+import {
+  FileText,
+  Clock,
+  CheckCircle,
+  AlertTriangle,
   Plus,
   Activity,
   TrendingUp,
@@ -19,20 +19,66 @@ import {
   Target
 } from 'lucide-react';
 import { StatusBadge, RiskBadge } from './StatusBadge';
-// API调用: 引入仪表板统计数据获取函数
-import { getDashboardStats, DashboardStats } from '../services/api';
+// API调用: 引入仪表板统计数据和任务历史获取函数
+import { getDashboardStats, DashboardStats, getTaskHistory } from '../services/api';
+
+// 定义仪表板中最近任务的接口
+interface DashboardRecentTask {
+  id: string;
+  contractId: string;
+  contractTitle: string;
+  type: string;
+  status: string;
+  progress: number;
+  createdAt: string;
+  completedAt?: string;
+  riskLevel?: string;
+  clauseCount?: number;
+}
+
+// 扩展仪表板数据接口，允许覆盖recentTasks
+interface ExtendedDashboardStats extends DashboardStats {
+  recentTasks: DashboardRecentTask[];
+}
 
 export function Dashboard() {
   // API集成: 仪表板数据状态管理
-  const [dashboardData, setDashboardData] = useState<DashboardStats | null>(null);
+  const [dashboardData, setDashboardData] = useState<ExtendedDashboardStats | null>(null);
   const [loading, setLoading] = useState(true);
 
-  // API调用: 组件挂载时获取仪表板统计数据
+  // API调用: 组件挂载时获取仪表板统计数据和最近任务
   useEffect(() => {
     const fetchDashboardData = async () => {
       try {
-        const data = await getDashboardStats('30d');
-        setDashboardData(data);
+        // 并行获取仪表板统计数据和最近任务
+        const [statsData, taskHistoryData] = await Promise.all([
+          getDashboardStats('30d'),
+          // 使用任务历史API获取最近2个任务，按创建时间倒序排列
+          getTaskHistory({
+            pageNum: 1,
+            pageSize: 2,
+            sort: 'createdTime',
+            direction: 'desc'
+          })
+        ]);
+
+        // 合并数据：仪表板统计数据 + 真实的最近任务数据
+        setDashboardData({
+          ...statsData,
+          // 将任务历史数据转换为仪表板需要的格式
+          recentTasks: taskHistoryData.tasks.map(task => ({
+            id: task.taskId,
+            contractId: task.contractId.toString(),
+            contractTitle: task.taskName,
+            type: task.contractType,
+            status: task.status,
+            progress: task.progressDetail?.progress || 0,
+            createdAt: task.createdTime,
+            completedAt: task.completedAt,
+            riskLevel: 'medium', // API暂未返回风险等级，使用默认值
+            clauseCount: 0 // API暂未返回条款数量，使用默认值
+          }))
+        });
       } catch (error) {
         console.error('获取仪表板数据失败:', error);
         // TODO: 在生产环境中应该显示错误提示
@@ -166,7 +212,7 @@ export function Dashboard() {
                   <div key={task.id} className="border rounded-lg p-4 hover:bg-gray-50 transition-colors">
                     <div className="flex items-center justify-between mb-3">
                       <div>
-                        <h4 className="font-medium text-gray-900">{task.taskName}</h4>
+                        <h4 className="font-medium text-gray-900">{task.contractTitle}</h4>
                         <div className="flex items-center space-x-2 mt-1">
                           <Badge variant="outline" className="text-xs">{task.type}</Badge>
                           <span className="text-gray-500 text-sm">
