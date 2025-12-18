@@ -73,6 +73,7 @@ export interface OperationLogDTO {
   description: string;
   result: string;
   createdTime: string;
+  executionTimeMs?: number; // 执行时间（毫秒）
 }
 
 export interface ApiResponseListOperationLogDTO {
@@ -1093,9 +1094,10 @@ export async function getReviewLog(request: OperationLogQueryRequest): Promise<A
  * 查询条款抽取日志
  * @param contractId 合同ID（可选）
  * @param extractionId 抽取ID（可选）
+ * @param includeResourceType 是否包含resourceType参数（默认true）
  * @returns Promise<ApiResponseListOperationLogDTO> 条款抽取日志列表
  */
-export async function getClauseExtractionLog(params: { contractId?: number; extractionId?: number }): Promise<ApiResponseListOperationLogDTO> {
+export async function getClauseExtractionLog(params: { contractId?: number; extractionId?: number; includeResourceType?: boolean }): Promise<ApiResponseListOperationLogDTO> {
   if (API_CONFIG.USE_MOCK) {
     // 模拟查询延迟
     await new Promise(resolve => setTimeout(resolve, 500));
@@ -1127,9 +1129,13 @@ export async function getClauseExtractionLog(params: { contractId?: number; extr
   }
 
   // 构建请求参数
-  const request: OperationLogQueryRequest = {
-    resourceType: '条款抽取'
-  };
+  const request: OperationLogQueryRequest = {};
+
+  // 默认包含 resourceType，除非明确指定为 false
+  const shouldIncludeResourceType = params.includeResourceType !== false;
+  if (shouldIncludeResourceType) {
+    request.resourceType = '条款抽取';
+  }
 
   // 如果提供了contractId，使用contractId
   if (params.contractId) {
@@ -1430,52 +1436,6 @@ export async function getContractReviewTask(taskId: number): Promise<ContractTas
  * @returns Promise<TaskDetailResponse> 任务详情
  */
 export async function getTaskDetail(taskId: string): Promise<TaskDetailResponse> {
-  if (API_CONFIG.USE_MOCK) {
-    // 模拟查询延迟
-    await new Promise(resolve => setTimeout(resolve, 500));
-
-    return {
-      taskId,
-      taskName: 'Contract Review Task - FULL_REVIEW',
-      taskType: 'FULL_REVIEW',
-      status: 'DRAFT',
-      configuration: {
-        retryPolicy: {
-          maxRetries: 3,
-          retryIntervalMs: 60000,
-          retryCount: 0,
-          exponentialBackoff: false,
-          backoffMultiplier: 2,
-          maxRetryIntervalMs: 30000
-        },
-        timeoutSeconds: 1800,
-        priority: 5,
-        concurrency: 0,
-        isDraft: true,
-        customSettings: {
-          contractTitle: '标题1'
-        }
-      },
-      contractId: Math.floor(Math.random() * 1000),
-      fileUuid: '20251201144525-15cni4pm',
-      businessTags: ['1', '2'],
-      reviewType: 'FULL_REVIEW',
-      customSelectedReviewTypes: [
-        'RISK_ASSESSMENT',
-        'CLAUSE_ANALYSIS',
-        'COMPLETENESS_CHECK',
-        'COMPLIANCE_CHECK',
-        'PRECEDENT_COMPARISON'
-      ],
-      industry: '',
-      currency: '人民币(CNY)',
-      contractType: 'LEASE',
-      promptTemplateType: 'STANDARD',
-      enableTerminology: true,
-      createdTime: new Date().toISOString()
-    };
-  }
-
   return http.get<TaskDetailResponse>(getApiUrl(`/cre/api/v1/contract-review/tasks/${taskId}`));
 }
 
