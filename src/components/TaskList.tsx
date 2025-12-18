@@ -41,7 +41,8 @@ export function TaskList() {
   // API集成: 任务列表状态管理
   const [tasks, setTasks] = useState<TaskHistoryItem[]>([]);
   const [loading, setLoading] = useState(true);
-  const [searchQuery, setSearchQuery] = useState('');
+  const [searchQuery, setSearchQuery] = useState(''); // 输入框的值
+  const [searchKeyword, setSearchKeyword] = useState(''); // 实际用于搜索的关键字
   const [statusFilter, setStatusFilter] = useState('all');
   const [typeFilter, setTypeFilter] = useState('all');
   const [searchParams] = useSearchParams();
@@ -157,7 +158,7 @@ export function TaskList() {
   useEffect(() => {
     // 跳过初始化调用，因为已经在initializeData中处理了
     // 使用一个标志来跟踪是否是初始化调用
-    const isInitialMount = tasks.length === 0 && statusFilter === 'all' && typeFilter === 'all';
+    const isInitialMount = tasks.length === 0 && statusFilter === 'all' && typeFilter === 'all' && searchKeyword === '';
     if (isInitialMount) return;
 
     const fetchFilteredTasks = async () => {
@@ -170,6 +171,11 @@ export function TaskList() {
           sort: 'createdTime',
           direction: 'desc'
         };
+
+        // 添加搜索参数（后端搜索）
+        if (searchKeyword && searchKeyword.trim() !== '') {
+          params.taskName = searchKeyword.trim();
+        }
 
         if (statusFilter && statusFilter !== 'all') {
           params.taskStatus = statusFilter;
@@ -216,7 +222,19 @@ export function TaskList() {
     };
 
     fetchFilteredTasks();
-  }, [statusFilter, typeFilter]);
+  }, [statusFilter, typeFilter, searchKeyword]);
+
+  // 处理搜索：Enter键触发
+  const handleSearchKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
+    if (e.key === 'Enter') {
+      setSearchKeyword(searchQuery);
+    }
+  };
+
+  // 处理搜索：失去焦点时触发
+  const handleSearchBlur = () => {
+    setSearchKeyword(searchQuery);
+  };
 
   if (loading) {
     return (
@@ -230,14 +248,8 @@ export function TaskList() {
   }
 
   // 注意：前端不再进行过滤，所有过滤逻辑通过后端API处理
-  // 搜索功能也将在后续后端支持后移除
-  const filteredTasks = tasks.filter(task => {
-    const matchesSearch = searchQuery === '' ||
-      task.taskName.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      task.contractType.toLowerCase().includes(searchQuery.toLowerCase());
-
-    return matchesSearch;
-  });
+  // 后端搜索已启用，直接使用tasks数据
+  const filteredTasks = tasks;
 
   const formatTime = (dateString: string) => {
     return new Date(dateString).toLocaleString('zh-CN', {
@@ -424,9 +436,11 @@ export function TaskList() {
               <div className="relative">
                 <Search className="h-4 w-4 absolute left-3 top-3 text-gray-400" />
                 <Input
-                  placeholder="搜索合同标题或类型..."
+                  placeholder="搜索合同标题..."
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
+                  onKeyDown={handleSearchKeyDown}
+                  onBlur={handleSearchBlur}
                   className="pl-10"
                 />
               </div>
