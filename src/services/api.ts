@@ -1979,3 +1979,37 @@ export async function deleteClause(
         { auth: true }
     );
 }
+
+// ==================== 系统健康状态相关 ====================
+
+/**
+ * 系统服务状态接口
+ */
+export interface ServiceHealthStatus {
+    serviceName: string;
+    status: 'HEALTHY' | 'AVAILABLE' | 'DANGER' | 'UNAVAILABLE';
+    healthyCount: number;
+    unhealthyCount: number;
+    totalInstance: number;
+}
+
+/**
+ * 系统健康状态响应接口
+ */
+export interface SystemHealthResponse {
+    code: number;
+    data: ServiceHealthStatus[];
+    updateTime: string;
+    message: string;
+}
+
+/**
+ * 获取系统健康状态
+ * @returns Promise<SystemHealthResponse> 系统健康状态
+ */
+export async function getSystemHealth(): Promise<SystemHealthResponse> {
+    return http.get<SystemHealthResponse>(
+        '/health/services',
+        { auth: false, fullResponse: true }
+    );
+}

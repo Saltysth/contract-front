@@ -19,8 +19,8 @@ import {
   Target
 } from 'lucide-react';
 import { StatusBadge, RiskBadge } from './StatusBadge';
-// API调用: 引入仪表板统计数据和任务历史获取函数
-import { getDashboardStats, DashboardStats, getTaskHistory } from '../services/api';
+// API调用: 引入任务历史获取函数和系统健康状态函数
+import { getTaskHistory, getSystemHealth, ServiceHealthStatus } from '../services/api';
 
 // 定义仪表板中最近任务的接口
 interface DashboardRecentTask {
@@ -36,49 +36,154 @@ interface DashboardRecentTask {
   clauseCount?: number;
 }
 
-// 扩展仪表板数据接口，允许覆盖recentTasks
-interface ExtendedDashboardStats extends DashboardStats {
+// 定义风险分布接口
+interface RiskDistribution {
+  NO_RISK: number;
+  LOW: number;
+  MEDIUM: number;
+  HIGH: number;
+  CRITICAL: number;
+}
+
+// 定义仪表板数据接口
+interface DashboardStats {
+  totalContracts: number;
+  completedTasks: number;
+  pendingTasks: number;
+  highRiskContracts: number;
   recentTasks: DashboardRecentTask[];
+  riskDistribution: {
+    critical: number;
+    high: number;
+    medium: number;
+    low: number;
+    noRisk: number;
+  };
+  averageDuration?: number;
+  riskTrend?: number;
 }
 
 export function Dashboard() {
   // API集成: 仪表板数据状态管理
-  const [dashboardData, setDashboardData] = useState<ExtendedDashboardStats | null>(null);
+  const [dashboardData, setDashboardData] = useState<DashboardStats | null>(null);
   const [loading, setLoading] = useState(true);
 
-  // API调用: 组件挂载时获取仪表板统计数据和最近任务
+  // 系统状态管理
+  const [systemServices, setSystemServices] = useState<ServiceHealthStatus[]>([]);
+  const [systemStatusLoading, setSystemStatusLoading] = useState(true);
+  const [lastUpdateTime, setLastUpdateTime] = useState<string>('');
+
+  // 状态翻译函数
+  const translateStatus = (status: string): { text: string; color: string; bgColor: string } => {
+    switch (status) {
+      case 'HEALTHY':
+        return { text: '正常', color: 'text-green-600', bgColor: 'bg-green-500' };
+      case 'AVAILABLE':
+        return { text: '可用', color: 'text-blue-600', bgColor: 'bg-blue-500' };
+      case 'DANGER':
+        return { text: '危险', color: 'text-red-600', bgColor: 'bg-red-500' };
+      case 'UNAVAILABLE':
+        return { text: '不可用', color: 'text-gray-600', bgColor: 'bg-gray-500' };
+      default:
+        return { text: '未知', color: 'text-gray-600', bgColor: 'bg-gray-500' };
+    }
+  };
+
+  // 服务名称翻译
+  const translateServiceName = (serviceName: string): string => {
+    const serviceMap: Record<string, string> = {
+      'contract-ai-service': 'AI审查服务',
+      'contract-gateway': '网关服务',
+      'contract-file-storage-service': '文件存储服务',
+      'contract-review-engine': '审查引擎',
+      'contract-management-service': '合同管理服务'
+    };
+    return serviceMap[serviceName] || serviceName;
+  };
+
+  // 获取系统健康状态的函数
+  const fetchSystemHealth = async () => {
+    try {
+      const healthData = await getSystemHealth();
+      // 确保 data 存在且是数组
+      if (healthData && healthData.data && Array.isArray(healthData.data)) {
+        setSystemServices(healthData.data);
+        setLastUpdateTime(healthData.updateTime || new Date().toISOString());
+      } else {
+        console.warn('系统健康状态数据格式异常:', healthData);
+        setSystemServices([]);
+      }
+    } catch (error) {
+      console.error('获取系统健康状态失败:', error);
+      // 设置错误状态，显示无法获取系统状态
+      setSystemServices([]);
+    } finally {
+      setSystemStatusLoading(false);
+    }
+  };
+
+  // 刷新系统状态的函数
+  const refreshSystemStatus = async () => {
+    setSystemStatusLoading(true);
+    await fetchSystemHealth();
+  };
+
+  // API调用: 组件挂载时获取任务历史数据（包含统计数据）
   useEffect(() => {
     const fetchDashboardData = async () => {
       try {
-        // 并行获取仪表板统计数据和最近任务
-        const [statsData, taskHistoryData] = await Promise.all([
-          getDashboardStats('30d'),
-          // 使用任务历史API获取最近2个任务，按创建时间倒序排列
-          getTaskHistory({
-            pageNum: 1,
-            pageSize: 2,
-            sort: 'createdTime',
-            direction: 'desc'
-          })
-        ]);
+        // 使用任务历史API获取全量数据（包含统计数据和最近任务）
+        const taskHistoryData = await getTaskHistory({
+          pageNum: 0, // pageNum从0开始
+          pageSize: 100, // 获取更多数据用于统计
+          sort: 'createdTime',
+          direction: 'desc'
+        });
 
-        // 合并数据：仪表板统计数据 + 真实的最近任务数据
-        setDashboardData({
-          ...statsData,
-          // 将任务历史数据转换为仪表板需要的格式
-          recentTasks: taskHistoryData.tasks.map(task => ({
+        // 从API响应中提取统计数据
+        const stats = taskHistoryData.statistics;
+        if (!stats) {
+          throw new Error('API响应中缺少统计数据');
+        }
+
+        // 转换风险分布数据格式
+        const riskDistribution = {
+          critical: stats.riskDistribution?.CRITICAL || 0,
+          high: stats.riskDistribution?.HIGH || 0,
+          medium: stats.riskDistribution?.MEDIUM || 0,
+          low: stats.riskDistribution?.LOW || 0,
+          noRisk: stats.riskDistribution?.NO_RISK || 0,
+        };
+
+        // 格式化平均处理时间（从毫秒转换为分钟）
+        const averageDurationMinutes = stats.averageDuration ?
+          Math.round(stats.averageDuration / 60000) : 0;
+
+        // 构建仪表板数据
+        const dashboardStats: DashboardStats = {
+          totalContracts: stats.totalTasks || 0,
+          completedTasks: stats.completedTasks || 0,
+          pendingTasks: stats.runningTasks || 0,
+          highRiskContracts: stats.riskDistribution?.CRITICAL || 0,
+          // 只取最近2个任务用于显示
+          recentTasks: taskHistoryData.tasks.slice(0, 2).map(task => ({
             id: task.taskId,
             contractId: task.contractId.toString(),
             contractTitle: task.taskName,
             type: task.contractType,
-            status: task.status,
+            status: task.status.toLowerCase(),
             progress: task.progressDetail?.progress || 0,
             createdAt: task.createdTime,
             completedAt: task.completedAt,
-            riskLevel: 'medium', // API暂未返回风险等级，使用默认值
-            clauseCount: 0 // API暂未返回条款数量，使用默认值
-          }))
-        });
+            riskLevel: 'medium', // API暂未在单个任务中返回风险等级
+            clauseCount: 0 // API暂未返回条款数量
+          })),
+          riskDistribution,
+          averageDuration: averageDurationMinutes,
+          riskTrend: stats.riskTrend
+        };
+
+        setDashboardData(dashboardStats);
       } catch (error) {
         console.error('获取仪表板数据失败:', error);
         // TODO: 在生产环境中应该显示错误提示
@@ -88,6 +193,7 @@ export function Dashboard() {
     };
 
     fetchDashboardData();
+    fetchSystemHealth();
   }, []);
 
   if (loading) {
@@ -184,7 +290,7 @@ export function Dashboard() {
               <div className="flex items-center justify-between">
                 <div>
                   <p className="text-gray-600 text-sm">平均处理时间</p>
-                  <p className="text-2xl font-medium text-gray-900 mt-1">12分钟</p>
+                  <p className="text-2xl font-medium text-gray-900 mt-1">{dashboardData.averageDuration || 0}分钟</p>
                 </div>
                 <div className="w-12 h-12 bg-purple-100 rounded-lg flex items-center justify-center">
                   <Clock className="h-6 w-6 text-purple-600" />
@@ -283,6 +389,13 @@ export function Dashboard() {
                 <div className="space-y-3">
                   <div className="flex items-center justify-between">
                     <div className="flex items-center space-x-2">
+                      <div className="w-3 h-3 bg-red-700 rounded-full"></div>
+                      <span className="text-sm">严重风险</span>
+                    </div>
+                    <span className="font-medium">{dashboardData.riskDistribution.critical}</span>
+                  </div>
+                  <div className="flex items-center justify-between">
+                    <div className="flex items-center space-x-2">
                       <div className="w-3 h-3 bg-red-500 rounded-full"></div>
                       <span className="text-sm">高风险</span>
                     </div>
@@ -302,13 +415,28 @@ export function Dashboard() {
                     </div>
                     <span className="font-medium">{dashboardData.riskDistribution.low}</span>
                   </div>
+                  <div className="flex items-center justify-between">
+                    <div className="flex items-center space-x-2">
+                      <div className="w-3 h-3 bg-blue-500 rounded-full"></div>
+                      <span className="text-sm">无风险</span>
+                    </div>
+                    <span className="font-medium">{dashboardData.riskDistribution.noRisk}</span>
+                  </div>
                 </div>
 
                 <div className="pt-4 border-t">
                   <div className="text-sm text-gray-600 mb-2">风险趋势</div>
                   <div className="flex items-center space-x-2 text-sm">
-                    <TrendingUp className="h-4 w-4 text-green-600" />
-                    <span className="text-green-600">较上月降低 12%</span>
+                    {dashboardData.riskTrend ? (
+                      <>
+                        <TrendingUp className={`h-4 w-4 ${dashboardData.riskTrend > 0 ? 'text-red-600' : 'text-green-600'}`} />
+                        <span className={dashboardData.riskTrend > 0 ? 'text-red-600' : 'text-green-600'}>
+                          较上月{dashboardData.riskTrend > 0 ? '上升' : '降低'} {Math.abs(dashboardData.riskTrend)}%
+                        </span>
+                      </>
+                    ) : (
+                      <span className="text-gray-500">暂无趋势数据</span>
+                    )}
                   </div>
                 </div>
               </CardContent>
@@ -349,39 +477,50 @@ export function Dashboard() {
             {/* System Status */}
             <Card>
               <CardHeader>
-                <CardTitle className="flex items-center">
-                  <Target className="h-4 w-4 mr-2" />
-                  系统状态
-                </CardTitle>
+                <div className="flex items-center justify-between">
+                  <CardTitle className="flex items-center">
+                    <Target className="h-4 w-4 mr-2" />
+                    系统状态
+                  </CardTitle>
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    onClick={refreshSystemStatus}
+                    disabled={systemStatusLoading}
+                  >
+                    <Activity className="h-4 w-4" />
+                  </Button>
+                </div>
               </CardHeader>
               <CardContent className="space-y-3">
-                <div className="flex items-center justify-between">
-                  <span className="text-sm text-gray-600">AI审查服务</span>
-                  <div className="flex items-center space-x-1">
-                    <div className="w-2 h-2 bg-green-500 rounded-full"></div>
-                    <span className="text-sm text-green-600">正常</span>
+                {systemStatusLoading ? (
+                  <div className="flex items-center justify-center py-4">
+                    <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-gray-900 mr-2"></div>
+                    <span className="text-sm text-gray-600">加载中...</span>
                   </div>
-                </div>
-                
-                <div className="flex items-center justify-between">
-                  <span className="text-sm text-gray-600">规则引擎</span>
-                  <div className="flex items-center space-x-1">
-                    <div className="w-2 h-2 bg-green-500 rounded-full"></div>
-                    <span className="text-sm text-green-600">正常</span>
-                  </div>
-                </div>
-                
-                <div className="flex items-center justify-between">
-                  <span className="text-sm text-gray-600">知识库</span>
-                  <div className="flex items-center space-x-1">
-                    <div className="w-2 h-2 bg-green-500 rounded-full"></div>
-                    <span className="text-sm text-green-600">正常</span>
-                  </div>
-                </div>
+                ) : systemServices.length > 0 ? (
+                  systemServices.map((service) => {
+                    const statusInfo = translateStatus(service.status);
+                    return (
+                      <div key={service.serviceName} className="flex items-center justify-between">
+                        <span className="text-sm text-gray-600">{translateServiceName(service.serviceName)}</span>
+                        <div className="flex items-center space-x-2">
+                          <div className={`w-2 h-2 ${statusInfo.bgColor} rounded-full`}></div>
+                          <span className={`text-sm ${statusInfo.color}`}>{statusInfo.text}</span>
+                          <span className="text-xs text-gray-500">
+                            ({service.healthyCount}/{service.totalInstance})
+                          </span>
+                        </div>
+                      </div>
+                    );
+                  })
+                ) : (
+                  <div className="text-sm text-gray-500 py-2">无法获取系统状态</div>
+                )}
 
                 <div className="pt-3 border-t">
                   <div className="text-xs text-gray-500">
-                    上次更新: {new Date().toLocaleString()}
+                    上次更新: {lastUpdateTime ? new Date(lastUpdateTime).toLocaleString() : '未知'}
                   </div>
                 </div>
               </CardContent>
