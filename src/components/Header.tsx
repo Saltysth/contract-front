@@ -5,6 +5,7 @@ import { Badge } from './ui/badge';
 import { FileText, Plus, Bell } from 'lucide-react';
 import { getNavRoutes, ROUTES } from '../routes';
 import { APP_CONFIG } from '../config';
+import { UserMenu } from './UserMenu';
 
 export function Header() {
   const location = useLocation();
@@ -63,6 +64,7 @@ export function Header() {
                 <span>新建审查任务</span>
               </Link>
             </Button>
+            <UserMenu />
           </div>
         </div>
       </div>

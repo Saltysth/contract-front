@@ -5,7 +5,7 @@
 
 import React from 'react';
 import { RouteObject } from 'react-router-dom';
-import { Home, List, Settings, FileText, BarChart3, GitCompare } from 'lucide-react';
+import { Home, List, Settings, FileText, BarChart3, GitCompare, User } from 'lucide-react';
 
 // 懒加载组件
 const Dashboard = React.lazy(() => import('../components/Dashboard').then(m => ({ default: m.Dashboard })));
@@ -15,6 +15,7 @@ const TaskDetails = React.lazy(() => import('../components/TaskDetailsSimple').t
 const ReportPage = React.lazy(() => import('../components/ReportPage').then(m => ({ default: m.ReportPage })));
 const ComparisonPage = React.lazy(() => import('../components/ComparisonPage').then(m => ({ default: m.ComparisonPage })));
 const ConfigManagement = React.lazy(() => import('../components/ConfigManagement').then(m => ({ default: m.ConfigManagement })));
+const ProfilePage = React.lazy(() => import('../components/ProfilePage').then(m => ({ default: m.ProfilePage })));
 
 /**
  * 路由元信息接口
@@ -131,6 +132,18 @@ export const routes: AppRouteObject[] = [
       navOrder: 3,
       breadcrumb: ['首页', '配置管理'],
       keepAlive: true,
+    },
+  },
+  {
+    path: '/profile',
+    element: <ProfilePage />,
+    meta: {
+      title: '个人中心',
+      description: '查看和管理个人信息',
+      icon: User,
+      showInNav: false,
+      requireAuth: true,
+      breadcrumb: ['首页', '个人中心'],
     },
   },
 ];
@@ -286,6 +299,7 @@ export const ROUTES = {
   COMPARISON: (taskId: string) => `/comparison/${taskId}`,
   CONFIG: '/config',
   CONFIG_TAB: (tab: string) => `/config?tab=${tab}`,
+  PROFILE: '/profile',
   NOT_FOUND: '/404',
   FORBIDDEN: '/403',
   SERVER_ERROR: '/500',
@@ -297,24 +311,27 @@ export const ROUTES = {
 export const routerHelper = {
   // 跳转到仪表板
   toDashboard: () => ROUTES.DASHBOARD,
-  
+
   // 跳转到任务列表
   toTasks: () => ROUTES.TASKS,
-  
+
   // 跳转到任务详情
   toTaskDetail: (id: string) => ROUTES.TASK_DETAIL(id),
-  
+
   // 跳转到新建合同
   toNewContract: () => ROUTES.CONTRACT_NEW,
-  
+
   // 跳转到报告页面
   toReport: (taskId: string) => ROUTES.REPORT(taskId),
-  
+
   // 跳转到对比页面
   toComparison: (taskId: string) => ROUTES.COMPARISON(taskId),
-  
+
   // 跳转到配置管理
   toConfig: (tab?: string) => tab ? ROUTES.CONFIG_TAB(tab) : ROUTES.CONFIG,
+
+  // 跳转到个人中心
+  toProfile: () => ROUTES.PROFILE,
 };
 
 export default {

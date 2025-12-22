@@ -396,13 +396,12 @@ http.addResponseInterceptor((response) => {
 // 添加默认错误拦截器
 http.addErrorInterceptor((error) => {
   console.error('HTTP Error:', error.message, error.status);
-  
+
   // 根据错误状态码进行处理
   switch (error.status) {
     case 401:
-      // 未授权，清除token并跳转到登录页
-      http.clearAuthToken();
-      // window.location.href = '/login';
+      // 未授权，尝试刷新token
+      handleUnauthorized();
       break;
     case 403:
       // 无权限
@@ -415,9 +414,57 @@ http.addErrorInterceptor((error) => {
       console.error('Server error');
       break;
   }
-  
+
   return error;
 });
+
+/**
+ * 处理401未授权错误
+ * 尝试使用refresh token刷新access token
+ */
+let isRefreshing = false;
+let refreshPromise: Promise<void> | null = null;
+
+async function handleUnauthorized() {
+  // 如果正在刷新，等待刷新完成
+  if (isRefreshing && refreshPromise) {
+    return refreshPromise;
+  }
+
+  isRefreshing = true;
+
+  // 动态导入避免循环依赖
+  refreshPromise = import('../services/auth')
+    .then(async (authModule) => {
+      const refreshToken = authModule.getRefreshToken();
+
+      if (!refreshToken) {
+        // 没有refresh token，清除本地状态
+        http.clearAuthToken();
+        authModule.clearTokens();
+        // 可以选择跳转到登录页或显示登录对话框
+        // window.location.href = '/';
+        return;
+      }
+
+      try {
+        // 尝试刷新token
+        await authModule.refreshAccessToken();
+        console.log('Token刷新成功');
+      } catch (error) {
+        // 刷新失败，清除token
+        console.error('Token刷新失败:', error);
+        authModule.clearTokens();
+        // window.location.href = '/';
+      }
+    })
+    .finally(() => {
+      isRefreshing = false;
+      refreshPromise = null;
+    });
+
+  return refreshPromise;
+}
 
 export default http;
 export { HttpClient, HttpError };
