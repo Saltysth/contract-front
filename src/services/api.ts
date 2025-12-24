@@ -826,7 +826,7 @@ export async function getReport(taskId: string): Promise<ReportData> {
 
   // 真实API调用
   return http.get<ReportData>(getApiUrl(`/cre/api/v1/contract-review/reports/${taskId}`), {
-    auth: true
+    requireAuth: true
   });
 }
 
@@ -1042,7 +1042,7 @@ export async function getDashboardStats(timeRange?: '7d' | '30d' | '90d'): Promi
 export async function getContractClassification(contractId: number): Promise<ContractClassificationResponse> {
   // 直接调用真实API
   return http.get<ContractClassificationResponse>(`/cm/api/v1/contracts/classification/${contractId}`, {
-    auth: true
+    requireAuth: true
   });
 }
 
@@ -1592,7 +1592,7 @@ export interface PageResponse<T> {
  */
 export async function searchReviewRules(request: ReviewRuleSearchRequest): Promise<PageResponse<ReviewRule>> {
   return http.post<PageResponse<ReviewRule>>(API_CONFIG.PREFIX_MANAGEMENT + '/review-rules/search', request, {
-    auth: true
+    requireAuth: true
   });
 }
 
@@ -1602,7 +1602,7 @@ export async function searchReviewRules(request: ReviewRuleSearchRequest): Promi
  */
 export async function getAllReviewRules(): Promise<ReviewRule[]> {
   return http.get<ReviewRule[]>(API_CONFIG.PREFIX_MANAGEMENT + '/review-rules', {
-    auth: true
+    requireAuth: true
   });
 }
 
@@ -1613,7 +1613,7 @@ export async function getAllReviewRules(): Promise<ReviewRule[]> {
  */
 export async function getReviewRuleById(id: number): Promise<ReviewRule> {
   return http.get<ReviewRule>(API_CONFIG.PREFIX_MANAGEMENT + `/review-rules/${id}`, {
-    auth: true
+    requireAuth: true
   });
 }
 
@@ -1624,7 +1624,7 @@ export async function getReviewRuleById(id: number): Promise<ReviewRule> {
  */
 export async function createReviewRule(request: CreateReviewRuleRequest): Promise<ReviewRule> {
   return http.post<ReviewRule>(API_CONFIG.PREFIX_MANAGEMENT + '/review-rules', request, {
-    auth: true
+    requireAuth: true
   });
 }
 
@@ -1636,7 +1636,7 @@ export async function createReviewRule(request: CreateReviewRuleRequest): Promis
  */
 export async function updateReviewRule(id: number, request: UpdateReviewRuleRequest): Promise<ReviewRule> {
   return http.put<ReviewRule>(API_CONFIG.PREFIX_MANAGEMENT + `/review-rules/${id}`, request, {
-    auth: true
+    requireAuth: true
   });
 }
 
@@ -1647,7 +1647,7 @@ export async function updateReviewRule(id: number, request: UpdateReviewRuleRequ
  */
 export async function deleteReviewRule(id: number): Promise<boolean> {
   await http.delete(API_CONFIG.PREFIX_MANAGEMENT + `/review-rules/${id}`, {
-    auth: true
+    requireAuth: true
   });
   return true;
 }
@@ -1659,7 +1659,7 @@ export async function deleteReviewRule(id: number): Promise<boolean> {
  */
 export async function batchDeleteReviewRules(ids: number[]): Promise<number> {
   const result = await http.post<{ deletedCount: number }>(API_CONFIG.PREFIX_MANAGEMENT + '/review-rules/batch-delete', { ids }, {
-    auth: true
+    requireAuth: true
   });
   return result.deletedCount;
 }
@@ -1673,7 +1673,7 @@ export async function batchDeleteReviewRules(ids: number[]): Promise<number> {
 export async function toggleReviewRuleStatus(id: number, enabled: boolean): Promise<boolean> {
   const endpoint = enabled ? 'enable' : 'disable';
   await http.put(API_CONFIG.PREFIX_MANAGEMENT + `/review-rules/${id}/${endpoint}`, {}, {
-    auth: true
+    requireAuth: true
   });
   return true;
 }
@@ -1684,7 +1684,7 @@ export async function toggleReviewRuleStatus(id: number, enabled: boolean): Prom
  */
 export async function getReviewRuleCategories(): Promise<ReviewRuleCategory[]> {
   return http.get<ReviewRuleCategory[]>('/cm/api/v1/review-rules/categories', {
-    auth: true
+    requireAuth: true
   });
 }
 
@@ -1694,7 +1694,7 @@ export async function getReviewRuleCategories(): Promise<ReviewRuleCategory[]> {
  */
 export async function getContractTypes(): Promise<string[]> {
   return http.get<string[]>(API_CONFIG.PREFIX_MANAGEMENT + '/contracts/contract-types', {
-    auth: true
+    requireAuth: true
   });
 }
 
@@ -1704,7 +1704,7 @@ export async function getContractTypes(): Promise<string[]> {
  */
 export async function getClauseTypes(): Promise<string[]> {
   return http.get<string[]>(API_CONFIG.PREFIX_MANAGEMENT + '/clauses/clause-types', {
-    auth: true
+    requireAuth: true
   });
 }
 
@@ -1772,7 +1772,7 @@ export interface PromptRuleSearchRequest {
  */
 export async function searchPromptRules(request: PromptRuleSearchRequest): Promise<PageResponse<PromptRule>> {
   return http.post<PageResponse<PromptRule>>(API_CONFIG.PREFIX_MANAGEMENT + '/prompts/search', request, {
-    auth: true
+    requireAuth: true
   });
 }
 
@@ -1782,7 +1782,7 @@ export async function searchPromptRules(request: PromptRuleSearchRequest): Promi
  */
 export async function getAllPromptRules(): Promise<PromptRule[]> {
   return http.get<PromptRule[]>(API_CONFIG.PREFIX_MANAGEMENT + '/prompts/list', {
-    auth: true
+    requireAuth: true
   });
 }
 
@@ -1793,7 +1793,7 @@ export async function getAllPromptRules(): Promise<PromptRule[]> {
  */
 export async function getPromptRuleById(id: number): Promise<PromptRule> {
   return http.get<PromptRule>(API_CONFIG.PREFIX_MANAGEMENT + `/prompts/${id}`, {
-    auth: true
+    requireAuth: true
   });
 }
 
@@ -1804,7 +1804,7 @@ export async function getPromptRuleById(id: number): Promise<PromptRule> {
  */
 export async function createPromptRule(request: CreatePromptRuleRequest): Promise<PromptRule> {
   return http.post<PromptRule>(API_CONFIG.PREFIX_MANAGEMENT + '/prompts', request, {
-    auth: true
+    requireAuth: true
   });
 }
 
@@ -1816,7 +1816,7 @@ export async function createPromptRule(request: CreatePromptRuleRequest): Promis
  */
 export async function updatePromptRule(id: number, request: UpdatePromptRuleRequest): Promise<PromptRule> {
   return http.put<PromptRule>(API_CONFIG.PREFIX_MANAGEMENT + `/prompts/${id}`, request, {
-    auth: true
+    requireAuth: true
   });
 }
 
@@ -1827,7 +1827,7 @@ export async function updatePromptRule(id: number, request: UpdatePromptRuleRequ
  */
 export async function deletePromptRule(id: number): Promise<boolean> {
   await http.delete(API_CONFIG.PREFIX_MANAGEMENT + `/prompts/${id}`, {
-    auth: true
+    requireAuth: true
   });
   return true;
 }
@@ -1839,7 +1839,7 @@ export async function deletePromptRule(id: number): Promise<boolean> {
  */
 export async function enablePromptRule(id: number): Promise<boolean> {
   await http.put(API_CONFIG.PREFIX_MANAGEMENT + `/prompts/${id}/enable`, {}, {
-    auth: true
+    requireAuth: true
   });
   return true;
 }
@@ -1851,7 +1851,7 @@ export async function enablePromptRule(id: number): Promise<boolean> {
  */
 export async function disablePromptRule(id: number): Promise<boolean> {
   await http.put(API_CONFIG.PREFIX_MANAGEMENT + `/prompts/${id}/disable`, {}, {
-    auth: true
+    requireAuth: true
   });
   return true;
 }
@@ -1869,7 +1869,7 @@ export async function getEnabledPromptRules(pageNum?: number, pageSize?: number)
 
   return http.get<PageResponse<PromptRule>>(
     `${API_CONFIG.PREFIX_MANAGEMENT}/prompts/enabled?${params.toString()}`,
-    { auth: true }
+    { requireAuth: true }
   );
 }
 
@@ -1891,7 +1891,7 @@ export async function getEnabledPromptRulesByType(
 
   return http.get<PageResponse<PromptRule>>(
     `${API_CONFIG.PREFIX_MANAGEMENT}/prompts/enabled/${type}?${params.toString()}`,
-    { auth: true }
+    { requireAuth: true }
   );
 }
 
@@ -1931,7 +1931,7 @@ export async function getClausesByContractId(
 ): Promise<ClauseDTO[]> {
     return http.get<ClauseDTO[]>(
         `/cm/api/v1/clauses/contract/${contractId}`,
-        { auth: true }
+        { requireAuth: true }
     );
 }
 
@@ -1945,7 +1945,7 @@ export async function getClauseById(
 ): Promise<ClauseDTO> {
     return http.get<ClauseDTO>(
         `/cm/api/v1/clauses/${clauseId}`,
-        { auth: true }
+        { requireAuth: true }
     );
 }
 
@@ -1962,7 +1962,7 @@ export async function updateClause(
     return http.put<ClauseDTO>(
         `/cm/api/v1/clauses/${clauseId}`,
         clause,
-        { auth: true }
+        { requireAuth: true }
     );
 }
 
@@ -1976,7 +1976,7 @@ export async function deleteClause(
 ): Promise<void> {
     await http.delete(
         `/cm/api/v1/clauses/${clauseId}`,
-        { auth: true }
+        { requireAuth: true }
     );
 }
 
@@ -2010,6 +2010,6 @@ export interface SystemHealthResponse {
 export async function getSystemHealth(): Promise<SystemHealthResponse> {
     return http.get<SystemHealthResponse>(
         '/health/services',
-        { auth: false, fullResponse: true }
+        { requireAuth: false, fullResponse: true }
     );
 }

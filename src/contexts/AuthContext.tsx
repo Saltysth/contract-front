@@ -8,8 +8,9 @@
  * - 登录/注册/登出
  */
 
-import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
+import React, { createContext, useContext, useState, useEffect, useCallback, useRef } from 'react';
 import * as authApi from '../services/auth';
+import http from '../utils/http';
 
 /**
  * 用户信息接口
@@ -22,7 +23,8 @@ export interface User {
   avatar?: string;
   nickname?: string;
   role?: string;
-  permissions?: string[];
+  roles?: string[];  // 支持多角色
+  permissions?: string[];  // 用户权限列表
   createdAt?: string;
 }
 
@@ -38,6 +40,8 @@ interface AuthContextType {
   isGuest: boolean;
   // 是否加载中
   loading: boolean;
+  // token剩余时间（秒）
+  tokenRemainingTime: number;
   // 登录
   login: (username: string, password: string) => Promise<void>;
   // 注册
@@ -50,6 +54,8 @@ interface AuthContextType {
   refreshUser: () => Promise<void>;
   // 更新用户信息
   updateUser: (user: Partial<User>) => void;
+  // 手动刷新token
+  refreshToken: () => Promise<void>;
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
@@ -61,32 +67,94 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
   const [loading, setLoading] = useState(true);
   const [isGuest, setIsGuest] = useState(false);
+  const [tokenRemainingTime, setTokenRemainingTime] = useState(0);
+  const refreshTimerRef = useRef<NodeJS.Timeout | null>(null);
 
   /**
    * 初始化 - 从localStorage恢复登录状态
    */
   useEffect(() => {
     const initAuth = async () => {
+      const accessToken = http.getAccessToken();
+      const refreshToken = http.getRefreshToken();
+
+      // 只有在存在 token 时才尝试获取用户信息
+      if (!accessToken || !refreshToken) {
+        // 没有 token，直接设置为未登录状态
+        setLoading(false);
+        return;
+      }
+
       try {
-        const accessToken = authApi.getAccessToken();
-        const refreshToken = authApi.getRefreshToken();
-        
-        if (accessToken && refreshToken) {
-          // 尝试获取用户信息
-          const userInfo = await authApi.getCurrentUser();
-          setUser(userInfo);
-          setIsGuest(userInfo.role === 'GUEST');
-        }
+        // 预刷新token（如果即将过期）
+        await http.preRefreshIfNeeded();
+
+        // 尝试获取用户信息
+        const userInfo = await authApi.getCurrentUser();
+        setUser(userInfo);
+        setIsGuest(userInfo.role === 'GUEST');
+
+        // 启动token刷新定时器
+        startTokenRefreshTimer();
       } catch (error) {
         console.error('初始化认证失败:', error);
         // 清除无效token
-        authApi.clearTokens();
+        http.clearTokens();
+        setUser(null);
+        setIsGuest(false);
       } finally {
         setLoading(false);
       }
     };
 
-    initAuth();
+    // 设置超时,确保即使初始化失败也不会永久阻塞
+    const timeoutId = setTimeout(() => {
+      setLoading(false);
+    }, 3000);
+
+    initAuth().finally(() => {
+      clearTimeout(timeoutId);
+    });
+  }, []);
+
+  /**
+   * Token刷新定时器
+   */
+  const startTokenRefreshTimer = () => {
+    // 清除现有定时器
+    if (refreshTimerRef.current) {
+      clearInterval(refreshTimerRef.current);
+    }
+
+    // 每分钟检查一次token
+    refreshTimerRef.current = setInterval(() => {
+      const remainingTime = http.getTokenRemainingTime();
+      setTokenRemainingTime(remainingTime);
+
+      // 如果token即将过期（5分钟内），自动刷新
+      if (remainingTime > 0 && remainingTime <= 300) {
+        refreshToken().catch(console.error);
+      }
+    }, 60000); // 每分钟检查一次
+  };
+
+  /**
+   * 停止token刷新定时器
+   */
+  const stopTokenRefreshTimer = () => {
+    if (refreshTimerRef.current) {
+      clearInterval(refreshTimerRef.current);
+      refreshTimerRef.current = null;
+    }
+  };
+
+  /**
+   * 组件卸载时清理
+   */
+  useEffect(() => {
+    return () => {
+      stopTokenRefreshTimer();
+    };
   }, []);
 
   /**
@@ -96,13 +164,16 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     setLoading(true);
     try {
       const { user: userInfo, accessToken, refreshToken } = await authApi.login(username, password);
-      
+
       // 保存tokens
-      authApi.saveTokens(accessToken, refreshToken);
-      
+      http.setAuthToken(accessToken, refreshToken);
+
       // 设置用户信息
       setUser(userInfo);
       setIsGuest(false);
+
+      // 启动token刷新定时器
+      startTokenRefreshTimer();
     } catch (error) {
       console.error('登录失败:', error);
       throw error;
@@ -135,13 +206,16 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     setLoading(true);
     try {
       const { user: userInfo, accessToken, refreshToken } = await authApi.guestLogin();
-      
+
       // 保存tokens
-      authApi.saveTokens(accessToken, refreshToken);
-      
+      http.setAuthToken(accessToken, refreshToken);
+
       // 设置用户信息
       setUser(userInfo);
       setIsGuest(true);
+
+      // 启动token刷新定时器
+      startTokenRefreshTimer();
     } catch (error) {
       console.error('游客登录失败:', error);
       throw error;
@@ -161,9 +235,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       console.error('登出失败:', error);
     } finally {
       // 清除本地状态
-      authApi.clearTokens();
+      stopTokenRefreshTimer();
+      http.clearTokens();
       setUser(null);
       setIsGuest(false);
+      setTokenRemainingTime(0);
     }
   }, []);
 
@@ -188,17 +264,34 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     setUser(prev => prev ? { ...prev, ...updates } : null);
   }, []);
 
+  /**
+   * 手动刷新token
+   */
+  const refreshToken = useCallback(async () => {
+    try {
+      await authApi.refreshAccessToken();
+      // 刷新成功后，更新token剩余时间
+      const remainingTime = http.getTokenRemainingTime();
+      setTokenRemainingTime(remainingTime);
+    } catch (error) {
+      console.error('手动刷新token失败:', error);
+      throw error;
+    }
+  }, []);
+
   const value: AuthContextType = {
     user,
     isAuthenticated: !!user,
     isGuest,
     loading,
+    tokenRemainingTime,
     login,
     register,
     guestLogin,
     logout,
     refreshUser,
     updateUser,
+    refreshToken,
   };
 
   return (

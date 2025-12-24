@@ -5,6 +5,7 @@
  * - 登录/注册/游客登录
  * - Token管理（JWT + Refresh Token）
  * - 用户信息获取
+ * - 路由菜单获取
  */
 
 import http from '../utils/http';
@@ -18,6 +19,32 @@ export interface LoginResponse {
   accessToken: string;
   refreshToken: string;
   expiresIn?: number; // access token过期时间（秒）
+}
+
+/**
+ * 路由菜单元数据
+ */
+export interface RouterMeta {
+  title: string;
+  icon?: string;
+  permissions?: string[];
+  roles?: string[];
+  showInNav?: boolean;
+  navOrder?: number;
+  breadcrumb?: string[];
+  keepAlive?: boolean;
+}
+
+/**
+ * 路由菜单项
+ */
+export interface RouterMenu {
+  path: string;
+  name: string;
+  component?: string;
+  meta?: RouterMeta;
+  redirect?: string;
+  children?: RouterMenu[];
 }
 
 /**
@@ -39,58 +66,59 @@ export interface RefreshTokenResponse {
 }
 
 // ==================== Token管理 ====================
-
-const ACCESS_TOKEN_KEY = 'access_token';
-const REFRESH_TOKEN_KEY = 'refresh_token';
+// 注意：Token管理功能已迁移到 http 工具类中
+// 以下函数仅为兼容性保留，建议直接使用 http 类的方法
 
 /**
  * 保存tokens到localStorage
+ * @deprecated 请直接使用 http.setAuthToken()
  */
 export function saveTokens(accessToken: string, refreshToken: string) {
-  localStorage.setItem(ACCESS_TOKEN_KEY, accessToken);
-  localStorage.setItem(REFRESH_TOKEN_KEY, refreshToken);
-  // 同时更新http客户端的token
-  http.setAuthToken(accessToken);
+  http.setAuthToken(accessToken, refreshToken);
 }
 
 /**
  * 获取access token
+ * @deprecated 请直接使用 http.getAccessToken()
  */
 export function getAccessToken(): string | null {
-  return localStorage.getItem(ACCESS_TOKEN_KEY);
+  return http.getAccessToken();
 }
 
 /**
  * 获取refresh token
+ * @deprecated 请直接使用 http.getRefreshToken()
  */
 export function getRefreshToken(): string | null {
-  return localStorage.getItem(REFRESH_TOKEN_KEY);
+  return http.getRefreshToken();
 }
 
 /**
  * 清除所有tokens
+ * @deprecated 请直接使用 http.clearTokens()
  */
 export function clearTokens() {
-  localStorage.removeItem(ACCESS_TOKEN_KEY);
-  localStorage.removeItem(REFRESH_TOKEN_KEY);
-  http.clearAuthToken();
+  http.clearTokens();
 }
 
 /**
  * 刷新access token
+ * @description 使用refresh token获取新的access token
+ * @returns Promise<RefreshTokenResponse>
  */
 export async function refreshAccessToken(): Promise<RefreshTokenResponse> {
   const refreshToken = getRefreshToken();
-  
+
   if (!refreshToken) {
     throw new Error('No refresh token available');
   }
 
   try {
+    // 使用原生axios请求，避免循环拦截
     const response = await http.post<RefreshTokenResponse>(
       '/auth/refresh',
       { refreshToken },
-      { auth: false } // 刷新token时不需要认证
+      { requireAuth: false, skipRefresh: true } // 刷新token时不需要认证，且跳过自动刷新
     );
 
     // 保存新的tokens
@@ -119,7 +147,7 @@ export async function login(username: string, password: string): Promise<LoginRe
       username,
       password,
     },
-    { auth: false }
+    { requireAuth: false }
   );
 
   return response;
@@ -140,7 +168,7 @@ export async function register(username: string, email: string, password: string
       email,
       password,
     },
-    { auth: false }
+    { requireAuth: false }
   );
 }
 
@@ -152,7 +180,7 @@ export async function guestLogin(): Promise<LoginResponse> {
   const response = await http.post<LoginResponse>(
     '/auth/guest',
     {},
-    { auth: false }
+    { requireAuth: false }
   );
 
   return response;
@@ -164,12 +192,22 @@ export async function guestLogin(): Promise<LoginResponse> {
  */
 export async function logout(): Promise<void> {
   const refreshToken = getRefreshToken();
-  
+
   try {
+    // 使用 application/x-www-form-urlencoded 格式
+    const params = new URLSearchParams();
+    params.append('refreshToken', refreshToken);
+
     await http.post(
       '/auth/logout',
-      { refreshToken },
-      { auth: true }
+      params,
+      {
+        requireAuth: true,
+        skipRefresh: true,
+        headers: {
+          'Content-Type': 'application/x-www-form-urlencoded',
+        },
+      }
     );
   } finally {
     // 无论是否成功，都清除本地tokens
@@ -182,7 +220,15 @@ export async function logout(): Promise<void> {
  * @returns Promise<User>
  */
 export async function getCurrentUser(): Promise<User> {
-  return http.get<User>('/auth/me', { auth: true });
+  return http.get<User>('/auth/me', { requireAuth: true, skipRefresh: false });
+}
+
+/**
+ * 获取用户路由菜单
+ * @returns Promise<RouterMenu[]> 用户可访问的路由菜单
+ */
+export async function getUserRouters(): Promise<RouterMenu[]> {
+  return http.get<RouterMenu[]>('/auth/routers', { requireAuth: true });
 }
 
 /**
@@ -196,7 +242,7 @@ export async function updateUserProfile(updates: {
   phone?: string;
   avatar?: string;
 }): Promise<User> {
-  return http.put<User>('/user/profile', updates, { auth: true });
+  return http.put<User>('/user/profile', updates, { requireAuth: true });
 }
 
 /**
@@ -204,14 +250,15 @@ export async function updateUserProfile(updates: {
  * @param oldPassword 旧密码
  * @param newPassword 新密码
  * @returns Promise<void>
+ * @note 后端使用 PUT /system/user/profile/updatePwd
  */
 export async function changePassword(oldPassword: string, newPassword: string): Promise<void> {
-  await http.post(
+  await http.put(
     '/user/change-password',
     {
       oldPassword,
       newPassword,
     },
-    { auth: true }
+    { requireAuth: true }
   );
 }

@@ -16,19 +16,21 @@ const getEnv = (key: string, defaultValue: string = ''): string => {
  * API配置
  */
 export const API_CONFIG = {
-  // API基础URL - 根据环境自动切换
+  // API基础URL - 开发环境使用代理,生产环境使用实际地址
   // BASE_URL: getEnv('VITE_API_BASE_URL', 'http://49.234.23.207:9090'),
-  BASE_URL: getEnv('VITE_API_BASE_URL', 'http://localhost:9090'),
+  BASE_URL: getEnv('VITE_API_BASE_URL', ''),  // 开发环境使用空字符串,通过Vite代理转发
 
   // API超时时间（毫秒）
   TIMEOUT: 30000,
-  
+
   // 是否启用模拟数据（开发环境可设置为true）
   USE_MOCK: getEnv('VITE_USE_MOCK', 'false') === 'true' || false,
 
   // API版本
   VERSION: 'v1',
 
+  // API前缀
+  PREFIX_CSR: '/csr',  // contract-security-ruoyi 认证和权限服务
   PREFIX_MANAGEMENT: '/cm/api/v1',
   PREFIX_FILE_STORAGE: '/cfs/api/v1',
   PREFIX_REVIEW_ENGINE: '/cre/api/v1',

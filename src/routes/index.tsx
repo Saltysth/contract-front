@@ -16,6 +16,8 @@ const ReportPage = React.lazy(() => import('../components/ReportPage').then(m =>
 const ComparisonPage = React.lazy(() => import('../components/ComparisonPage').then(m => ({ default: m.ComparisonPage })));
 const ConfigManagement = React.lazy(() => import('../components/ConfigManagement').then(m => ({ default: m.ConfigManagement })));
 const ProfilePage = React.lazy(() => import('../components/ProfilePage').then(m => ({ default: m.ProfilePage })));
+const LoginPage = React.lazy(() => import('../pages/LoginPage'));
+const RegisterPage = React.lazy(() => import('../pages/RegisterPage'));
 
 /**
  * 路由元信息接口
@@ -53,6 +55,24 @@ export interface AppRouteObject extends Omit<RouteObject, 'children'> {
  * 主要路由配置
  */
 export const routes: AppRouteObject[] = [
+  {
+    path: '/login',
+    element: <LoginPage />,
+    meta: {
+      title: '登录',
+      description: '登录您的账户',
+      showInNav: false,
+    },
+  },
+  {
+    path: '/register',
+    element: <RegisterPage />,
+    meta: {
+      title: '注册',
+      description: '创建新账户',
+      showInNav: false,
+    },
+  },
   {
     path: '/',
     element: <Dashboard />,
@@ -292,6 +312,8 @@ export function useRouteGuard() {
 export const ROUTES = {
   HOME: '/',
   DASHBOARD: '/',
+  LOGIN: '/login',
+  REGISTER: '/register',
   CONTRACT_NEW: '/contracts/new',
   TASKS: '/tasks',
   TASK_DETAIL: (id: string) => `/tasks/${id}`,

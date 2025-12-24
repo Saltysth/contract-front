@@ -1,8 +1,9 @@
 import React, { Suspense } from 'react';
-import { BrowserRouter as Router, Routes, Route, Navigate } from 'react-router-dom';
+import { BrowserRouter as Router, Routes, Route, Navigate, useLocation } from 'react-router-dom';
 import { Toaster } from './components/ui/sonner';
 import { Header } from './components/Header';
-import { AuthProvider } from './contexts/AuthContext';
+import { AuthProvider, useAuth } from './contexts/AuthContext';
+import { AuthEventListener } from './components/AuthEventListener';
 import { routes } from './routes';
 import { APP_CONFIG } from './config';
 
@@ -18,30 +19,74 @@ function LoadingFallback() {
   );
 }
 
+// 路由守卫包装器
+function ProtectedRoute({ children, requireAuth }: { children: React.ReactNode; requireAuth?: boolean }) {
+  const { isAuthenticated, loading } = useAuth();
+  const location = useLocation();
+
+  if (loading) {
+    return <LoadingFallback />;
+  }
+
+  if (requireAuth && !isAuthenticated) {
+    return <Navigate to="/login" state={{ from: location }} replace />;
+  }
+
+  return <>{children}</>;
+}
+
+// 应用内容组件（需要在 AuthProvider 内部）
+function AppContent() {
+  const location = useLocation();
+  
+  // 判断是否是登录/注册页面
+  const isAuthPage = location.pathname === '/login' || location.pathname === '/register';
+
+  return (
+    <div className="min-h-screen bg-gray-50">
+      {/* 非登录/注册页面显示 Header */}
+      {!isAuthPage && <Header />}
+      
+      <main>
+        <Suspense fallback={<LoadingFallback />}>
+          <Routes>
+            {/* 动态生成路由 */}
+            {routes.map((route) => (
+              <Route
+                key={route.path}
+                path={route.path}
+                element={
+                  route.meta?.requireAuth ? (
+                    <ProtectedRoute requireAuth>
+                      {route.element}
+                    </ProtectedRoute>
+                  ) : (
+                    route.element
+                  )
+                }
+              />
+            ))}
+            {/* 404重定向 */}
+            <Route path="*" element={<Navigate to="/" replace />} />
+          </Routes>
+        </Suspense>
+      </main>
+      
+      <Toaster
+        position={APP_CONFIG.TOAST.POSITION}
+        duration={APP_CONFIG.TOAST.DURATION}
+        closeButton
+      />
+    </div>
+  );
+}
+
 export default function App() {
   return (
     <Router>
       <AuthProvider>
-        <div className="min-h-screen bg-gray-50">
-          <Header />
-          <main>
-            <Suspense fallback={<LoadingFallback />}>
-              <Routes>
-                {/* 动态生成路由 */}
-                {routes.map((route) => (
-                  <Route
-                    key={route.path}
-                    path={route.path}
-                    element={route.element}
-                  />
-                ))}
-                {/* 404重定向 */}
-                <Route path="*" element={<Navigate to="/" replace />} />
-              </Routes>
-            </Suspense>
-          </main>
-          <Toaster position={APP_CONFIG.TOAST.POSITION} />
-        </div>
+        <AuthEventListener />
+        <AppContent />
       </AuthProvider>
     </Router>
   );

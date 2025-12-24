@@ -3,11 +3,11 @@
  * 
  * 功能：
  * - 已登录：显示用户名 + 下拉菜单（个人中心、退出登录）
- * - 未登录：显示"登录"按钮
+ * - 未登录：显示"登录"按钮，点击跳转到登录页
  * - 游客标识
  */
 
-import React, { useState } from 'react';
+import React from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthContext';
 import {
@@ -22,21 +22,17 @@ import { Button } from './ui/button';
 import { Avatar, AvatarFallback, AvatarImage } from './ui/avatar';
 import { Badge } from './ui/badge';
 import { User, LogOut, Settings, LogIn } from 'lucide-react';
-import { LoginDialog } from './LoginDialog';
-import { RegisterDialog } from './RegisterDialog';
-import { toast } from 'sonner@2.0.3';
+import { toast } from 'sonner';
 
 export function UserMenu() {
   const { user, isAuthenticated, isGuest, logout } = useAuth();
   const navigate = useNavigate();
-  const [loginOpen, setLoginOpen] = useState(false);
-  const [registerOpen, setRegisterOpen] = useState(false);
 
   const handleLogout = async () => {
     try {
       await logout();
       toast.success('已退出登录');
-      navigate('/');
+      navigate('/login');
     } catch (error) {
       console.error('退出登录失败:', error);
       toast.error('退出登录失败');
@@ -47,31 +43,18 @@ export function UserMenu() {
     navigate('/profile');
   };
 
-  // 未登录状态
+  // 未登录状态 - 跳转到登录页
   if (!isAuthenticated || !user) {
     return (
-      <>
-        <Button
-          variant="default"
-          size="sm"
-          onClick={() => setLoginOpen(true)}
-          className="flex items-center gap-2"
-        >
-          <LogIn className="w-4 h-4" />
-          登录
-        </Button>
-
-        <LoginDialog
-          open={loginOpen}
-          onOpenChange={setLoginOpen}
-          onSwitchToRegister={() => setRegisterOpen(true)}
-        />
-        <RegisterDialog
-          open={registerOpen}
-          onOpenChange={setRegisterOpen}
-          onSwitchToLogin={() => setLoginOpen(true)}
-        />
-      </>
+      <Button
+        variant="default"
+        size="sm"
+        onClick={() => navigate('/login')}
+        className="flex items-center gap-2"
+      >
+        <LogIn className="w-4 h-4" />
+        登录
+      </Button>
     );
   }
 

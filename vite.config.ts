@@ -53,8 +53,36 @@
       target: 'esnext',
       outDir: 'build',
     },
-    server: {
-      port: 3000,
-      open: true,
+  server: {
+    port: 3000,
+    open: true,
+    proxy: {
+      // 代理所有 API 请求到后端服务器
+      '/csr': {
+        target: 'http://localhost:9090',
+        changeOrigin: true,
+        secure: false,
+      },
+      '/cm': {
+        target: 'http://localhost:9090',
+        changeOrigin: true,
+        secure: false,
+      },
+      '/cfs': {
+        target: 'http://localhost:9090',
+        changeOrigin: true,
+        secure: false,
+      },
+      '/cre': {
+        target: 'http://localhost:9090',
+        changeOrigin: true,
+        secure: false,
+      },
+      '/contract-management': {
+        target: 'http://localhost:9090',
+        changeOrigin: true,
+        secure: false,
+      },
     },
+  },
   });
