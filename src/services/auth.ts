@@ -220,7 +220,19 @@ export async function logout(): Promise<void> {
  * @returns Promise<User>
  */
 export async function getCurrentUser(): Promise<User> {
-  return http.get<User>('/auth/me', { requireAuth: true, skipRefresh: false });
+  const response = await http.get<{
+    permissions: string[];
+    roles: string[];
+    user: User;
+  }>('/auth/me', { requireAuth: true, skipRefresh: false });
+
+  // 后端返回的数据是 { permissions, roles, user } 结构
+  // 需要将 user 对象与 permissions/roles 合并后返回
+  return {
+    ...response.user,
+    permissions: response.permissions,
+    roles: response.roles,
+  };
 }
 
 /**

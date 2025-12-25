@@ -16,7 +16,7 @@ import http from '../utils/http';
  * 用户信息接口
  */
 export interface User {
-  id: string;
+  id: number | string;
   username: string;
   email?: string;
   phone?: string;

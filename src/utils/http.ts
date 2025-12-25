@@ -203,8 +203,9 @@ class HttpClient {
     if (data && typeof data === 'object' && 'code' in data) {
       const apiResponse = data as ApiResponse;
 
-      // 如果业务码不为200，视为业务错误
-      if (apiResponse.code !== 200) {
+      // 支持两种业务码格式：0 表示成功（部分接口）或 200 表示成功（标准格式）
+      // 如果业务码不为0或200，视为业务错误
+      if (apiResponse.code !== 200 && apiResponse.code !== 0) {
         return Promise.reject(new Error(apiResponse.msg || '请求失败'));
       }
 

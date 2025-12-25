@@ -160,11 +160,13 @@ export interface ReviewClause {
 
 // ==================== 报告相关类型定义 ====================
 
-export type RiskLevel = 'NO_RISK' | 'LOW' | 'MEDIUM' | 'HIGH' | 'CRITICAL';
+export type RiskLevel = 'NO_RISK' | 'LOW' | 'MEDIUM' | 'HIGH' | 'CRITICAL' | 
+  'no_risk' | 'low' | 'medium' | 'high' | 'critical';
 export type FindingType = 'risk' | 'warning' | 'info' | 'suggestion';
 export type SectionKind = 'overview' | 'payment' | 'delivery' | 'liability' | 
   'termination' | 'intellectual_property' | 'confidentiality' | 
-  'dispute_resolution' | 'general' | 'other';
+  'dispute_resolution' | 'general' | 'other' | 
+  'RISK_ASSESSMENT' | 'COMPLIANCE_CHECK' | 'CLAUSE_ANALYSIS';
 export type EvidenceType = 'rule' | 'analysis' | 'benchmark' | 'knowledge';
 export type EvidenceSource = 'system-rules' | 'ai-analysis' | 
   'benchmark-database' | 'legal-knowledge-base' | 
