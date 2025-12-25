@@ -2010,8 +2010,9 @@ export interface SystemHealthResponse {
  * @returns Promise<SystemHealthResponse> 系统健康状态
  */
 export async function getSystemHealth(): Promise<SystemHealthResponse> {
-    return http.get<SystemHealthResponse>(
-        '/health/services',
-        { requireAuth: false, fullResponse: true }
-    );
+    // http utility returns only the data field, but we need the full response
+    // So we use axios directly to get the raw response
+    const axios = (await import('axios')).default;
+    const response = await axios.get(`${API_CONFIG.BASE_URL}/cg/health/services`);
+    return response.data as SystemHealthResponse;
 }
