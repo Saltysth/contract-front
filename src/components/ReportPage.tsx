@@ -425,7 +425,9 @@ export function ReportPage() {
             section.findings.some(f => f.description.toLowerCase().includes(searchTerm.toLowerCase()));
 
         // 风险等级匹配 - 如果没有选中任何筛选，显示全部
-        const matchesRisk = riskFilter.length === 0 || riskFilter.includes(section.riskLevel.toLowerCase()) || riskFilter.includes(section.riskLevel.toUpperCase());
+        // 将两边都转换为大写进行比较
+        const matchesRisk = riskFilter.length === 0 || 
+            riskFilter.some(filter => filter.toUpperCase() === section.riskLevel.toUpperCase());
 
         return matchesSearch && matchesRisk;
     }) || [];
@@ -859,7 +861,7 @@ export function ReportPage() {
 
                                     {/* Section Content */}
                                     {selectedSection !== 'overview' && (() => {
-                                        const section = reportData.ruleResults.find(s => s.id === selectedSection);
+                                        const section = reportData?.ruleResults?.find(s => s.id === selectedSection);
                                         if (!section) return null;
 
                                         return (
