@@ -23,6 +23,7 @@ import {
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { useAuth } from '../contexts/AuthContext';
+import { notifyTaskCountChanged } from '../utils/taskEvents';
 // API调用: 引入任务管理相关API函数
 import {
   getTasks,
@@ -352,6 +353,9 @@ export function TaskList() {
       }
       
       toast.success('任务删除成功');
+
+      // 通知Header组件更新任务数量
+      notifyTaskCountChanged();
     } catch (error) {
       console.error('删除任务失败:', error);
       toast.error('删除任务失败，请稍后重试');

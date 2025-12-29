@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState, useEffect } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { Button } from './ui/button';
 import { Badge } from './ui/badge';
@@ -9,12 +9,49 @@ import { UserMenu } from './UserMenu';
 import { useAuth } from '../contexts/AuthContext';
 import { checkRole } from '../utils/permission';
 import { toast } from 'sonner';
+import { getTaskHistory } from '../services/api';
+import { TASK_COUNT_CHANGED_EVENT } from '../utils/taskEvents';
 
 export function Header() {
   const location = useLocation();
   const navigate = useNavigate();
   const navRoutes = getNavRoutes();
   const { user, isAuthenticated, isGuest, canCreateTask } = useAuth();
+  const [taskCount, setTaskCount] = useState<number>(0);
+
+  // 获取任务数量（只在任务历史页面时）
+  useEffect(() => {
+    const fetchTaskCount = async () => {
+      try {
+        const response = await getTaskHistory({ pageNum: 1, pageSize: 1 });
+        setTaskCount(response.total || 0);
+      } catch (error) {
+        console.error('Failed to fetch task count:', error);
+        setTaskCount(0);
+      }
+    };
+
+    // 只在任务历史页面时获取任务数量
+    if (location.pathname === ROUTES.TASKS || location.pathname.startsWith(ROUTES.TASKS)) {
+      fetchTaskCount();
+    } else {
+      setTaskCount(0);
+    }
+
+    // 监听任务数量变化事件
+    const handleTaskCountChanged = () => {
+      if (location.pathname === ROUTES.TASKS || location.pathname.startsWith(ROUTES.TASKS)) {
+        fetchTaskCount();
+      }
+    };
+
+    window.addEventListener(TASK_COUNT_CHANGED_EVENT, handleTaskCountChanged);
+
+    // 清理函数：移除事件监听器
+    return () => {
+      window.removeEventListener(TASK_COUNT_CHANGED_EVENT, handleTaskCountChanged);
+    };
+  }, [location.pathname]);
 
   // 过滤导航路由：配置管理只对 admin 角色显示
   const filteredNavRoutes = navRoutes.filter(route => {
@@ -71,8 +108,8 @@ export function Header() {
                   >
                     {Icon && <Icon className="h-4 w-4" />}
                     <span>{route.meta?.title}</span>
-                    {route.path === ROUTES.TASKS && (
-                      <Badge variant="outline" className="ml-1 text-xs">3</Badge>
+                    {route.path === ROUTES.TASKS && taskCount > 0 && (
+                      <Badge variant="outline" className="ml-1 text-xs">{taskCount}</Badge>
                     )}
                   </Link>
                 );

@@ -16,6 +16,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '.
 import { ClauseEditDialog } from './ClauseEditDialog';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from './ui/tooltip';
 import { toast } from "sonner@2.0.3";
+import { notifyTaskCountChanged } from '../utils/taskEvents';
 import {
   uploadFileByUuid,
   queryFileByUuid,
@@ -769,6 +770,9 @@ export function ContractWizard() {
 
       toast.success('文件上传成功，审查任务已创建');
 
+      // 通知Header组件更新任务数量
+      notifyTaskCountChanged();
+
     } catch (error: any) {
       console.error('文件上传失败:', error);
       toast.error(error.message || '文件上传失败，请重试');
@@ -947,6 +951,9 @@ export function ContractWizard() {
       await updateContractReviewTaskFull(parseInt(formData.currentTaskId), requestData);
 
       toast.success('草稿保存成功');
+
+      // 通知Header组件更新任务数量
+      notifyTaskCountChanged();
     } catch (error: any) {
       console.error('保存草稿失败:', error);
       toast.error(error.message || '保存草稿失败，请重试');
@@ -1029,6 +1036,10 @@ export function ContractWizard() {
 
       // 使用实际的任务ID进行导航
       toast.success('审查任务已创建，正在执行中...');
+
+      // 通知Header组件更新任务数量
+      notifyTaskCountChanged();
+
       navigate(`/tasks/${formData.currentTaskId}`);
     } catch (error) {
       toast.error('创建任务失败，请重试');
