@@ -43,17 +43,9 @@ export function TaskList() {
   const navigate = useNavigate();
   const { user, isAuthenticated, isGuest, canCreateTask } = useAuth();
 
-  // 权限检查 - 编辑和删除需要管理员权限
-  const canEditTask = isAuthenticated && !isGuest && (
-    user?.permissions?.includes('task:edit') ||
-    user?.roles?.some(r => r.toUpperCase() === 'ADMIN') ||
-    user?.role?.toUpperCase() === 'ADMIN'
-  );
-  const canDeleteTask = isAuthenticated && !isGuest && (
-    user?.permissions?.includes('task:delete') ||
-    user?.roles?.some(r => r.toUpperCase() === 'ADMIN') ||
-    user?.role?.toUpperCase() === 'ADMIN'
-  );
+  // 权限检查 - 已登录且非游客即可编辑和删除任务
+  const canEditTask = isAuthenticated && !isGuest;
+  const canDeleteTask = isAuthenticated && !isGuest;
 
   // API集成: 任务列表状态管理
   const [tasks, setTasks] = useState<TaskHistoryItem[]>([]);
