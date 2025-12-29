@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState, useEffect } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { Button } from './ui/button';
 import { Badge } from './ui/badge';
@@ -9,12 +9,33 @@ import { UserMenu } from './UserMenu';
 import { useAuth } from '../contexts/AuthContext';
 import { checkRole } from '../utils/permission';
 import { toast } from 'sonner';
+import { getTaskHistory } from '../services/api';
 
 export function Header() {
   const location = useLocation();
   const navigate = useNavigate();
   const navRoutes = getNavRoutes();
   const { user, isAuthenticated, isGuest, canCreateTask } = useAuth();
+  const [taskCount, setTaskCount] = useState<number>(0);
+
+  // 获取任务数量（只在任务历史页面时）
+  useEffect(() => {
+    if (location.pathname === ROUTES.TASKS || location.pathname.startsWith(ROUTES.TASKS)) {
+      const fetchTaskCount = async () => {
+        try {
+          const response = await getTaskHistory({ pageNum: 1, pageSize: 1 });
+          setTaskCount(response.total || 0);
+        } catch (error) {
+          console.error('Failed to fetch task count:', error);
+          setTaskCount(0);
+        }
+      };
+
+      fetchTaskCount();
+    } else {
+      setTaskCount(0);
+    }
+  }, [location.pathname]);
 
   // 过滤导航路由：配置管理只对 admin 角色显示
   const filteredNavRoutes = navRoutes.filter(route => {
@@ -71,8 +92,8 @@ export function Header() {
                   >
                     {Icon && <Icon className="h-4 w-4" />}
                     <span>{route.meta?.title}</span>
-                    {route.path === ROUTES.TASKS && (
-                      <Badge variant="outline" className="ml-1 text-xs">3</Badge>
+                    {route.path === ROUTES.TASKS && taskCount > 0 && (
+                      <Badge variant="outline" className="ml-1 text-xs">{taskCount}</Badge>
                     )}
                   </Link>
                 );
