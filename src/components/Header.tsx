@@ -1,15 +1,41 @@
 import React from 'react';
-import { Link, useLocation } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { Button } from './ui/button';
 import { Badge } from './ui/badge';
 import { FileText, Plus, Bell } from 'lucide-react';
 import { getNavRoutes, ROUTES } from '../routes';
 import { APP_CONFIG } from '../config';
 import { UserMenu } from './UserMenu';
+import { useAuth } from '../contexts/AuthContext';
+import { checkRole } from '../utils/permission';
+import { toast } from 'sonner';
 
 export function Header() {
   const location = useLocation();
+  const navigate = useNavigate();
   const navRoutes = getNavRoutes();
+  const { user, isAuthenticated, isGuest, canCreateTask } = useAuth();
+
+  // 过滤导航路由：配置管理只对 admin 角色显示
+  const filteredNavRoutes = navRoutes.filter(route => {
+    // 如果是配置管理路由，检查是否有 admin 角色
+    if (route.path === ROUTES.CONFIG) {
+      return checkRole(user, 'admin');
+    }
+    return true;
+  });
+
+  // 处理新建任务按钮点击
+  const handleCreateTask = () => {
+    if (!canCreateTask) {
+      toast.error('当前用户无权限操作，请联系管理员', {
+        position: 'top-right',
+        duration: 3000,
+      });
+      return;
+    }
+    navigate(ROUTES.CONTRACT_NEW);
+  };
 
   return (
     <header className="bg-white border-b border-gray-200 sticky top-0 z-50">
@@ -27,7 +53,7 @@ export function Header() {
             </Link>
             
             <nav className="flex items-center space-x-1">
-              {navRoutes.map((route) => {
+              {filteredNavRoutes.map((route) => {
                 const Icon = route.meta?.icon;
                 const isActive = route.path === ROUTES.HOME 
                   ? location.pathname === ROUTES.HOME
@@ -58,11 +84,13 @@ export function Header() {
             <Button variant="ghost" size="sm">
               <Bell className="h-4 w-4" />
             </Button>
-            <Button asChild className="bg-blue-600 hover:bg-blue-700">
-              <Link to={ROUTES.CONTRACT_NEW} className="flex items-center space-x-2">
-                <Plus className="h-4 w-4" />
-                <span>新建审查任务</span>
-              </Link>
+            <Button 
+              onClick={handleCreateTask}
+              disabled={!canCreateTask}
+              className="bg-blue-600 hover:bg-blue-700"
+            >
+              <Plus className="h-4 w-4 mr-2" />
+              <span>新建审查任务</span>
             </Button>
             <UserMenu />
           </div>

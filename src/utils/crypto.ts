@@ -1,8 +1,52 @@
 /**
- * 验证工具 - 用户信息验证
+ * 加密工具 - RSA加密解密 + 用户信息验证
  *
- * 用于验证用户名、邮箱、密码等输入格式
+ * 用于密码加密存储、用户名、邮箱、密码等输入格式验证
  */
+
+import JSEncrypt from 'jsencrypt';
+
+// RSA公钥 - 用于加密
+const PUBLIC_KEY = `-----BEGIN PUBLIC KEY-----
+MFwwDQYJKoZIhvcNAQEBBQADSwAwSAJBAKoR8mX0rGKLqzcWmOzbfj64K8ZIgOdH
+nzkXSOVOZbFu/TJhZ7rFAN+eaGkl3C4buccQd/EjEsj9ir7ijT7h96MCAwEAAQ==
+-----END PUBLIC KEY-----`;
+
+// RSA私钥 - 用于解密
+const PRIVATE_KEY = `-----BEGIN PRIVATE KEY-----
+MIIBVAIBADANBgkqhkiG9w0BAQEFAASCAT4wggE6AgEAAkEAqhHyZfSsYourNxaY
+7Nt+PrgrxkiA50efORdI5U5lsW79MmFnusUA355oaSXcLhu5xxB38SMSyP2KvuKN
+PuH3owIDAQABAkAfoiLyL+Z4lf4Myxk6xUDgLaWGximj20CUf+5BKKnlrK+Ed8gA
+kM0HqoTt2UZwA5E2MzS4EI2gjfQhz5X28uqxAiEA3wNFxfrCZlSZHb0gn2zDpWow
+cSxQAgiCstxGUoOqlW8CIQDDOerGKH5OmCJ4Z21v+F25WaHYPxCFMvwxpcw99Ecv
+DQIgIdhDTIqD2jfYjPTY8Jj3EDGPbH2HHuffvflECt3Ek60CIQCFRlCkHpi7hthh
+YhovyloRYsM+IS9h/0BzlEAuO0ktMQIgSPT3aFAgJYwKpqRYKlLDVcflZFCKY7u3
+UP8iWi1Qw0Y=
+-----END PRIVATE KEY-----`;
+
+/**
+ * RSA加密
+ * @param text 待加密的文本
+ * @returns 加密后的字符串，失败返回空字符串
+ */
+export function encrypt(text: string): string {
+  const encryptor = new JSEncrypt();
+  encryptor.setPublicKey(PUBLIC_KEY);
+  const encrypted = encryptor.encrypt(text);
+  return encrypted || '';
+}
+
+/**
+ * RSA解密
+ * @param text 待解密的文本
+ * @returns 解密后的字符串，失败返回空字符串
+ */
+export function decrypt(text: string): string {
+  const encryptor = new JSEncrypt();
+  encryptor.setPrivateKey(PRIVATE_KEY);
+  const decrypted = encryptor.decrypt(text);
+  return decrypted || '';
+}
 
 /**
  * 验证密码强度

@@ -38,12 +38,14 @@ interface AuthContextType {
   isAuthenticated: boolean;
   // 是否为游客
   isGuest: boolean;
+  // 是否可以创建任务（已登录且非游客）
+  canCreateTask: boolean;
   // 是否加载中
   loading: boolean;
   // token剩余时间（秒）
   tokenRemainingTime: number;
   // 登录
-  login: (username: string, password: string) => Promise<void>;
+  login: (username: string, password: string, code?: string, uuid?: string) => Promise<void>;
   // 注册
   register: (username: string, email: string, password: string) => Promise<void>;
   // 游客登录
@@ -92,7 +94,12 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         // 尝试获取用户信息
         const userInfo = await authApi.getCurrentUser();
         setUser(userInfo);
-        setIsGuest(userInfo.role === 'GUEST');
+        
+        // 检查是否为游客：roles包含'guest'或role为'guest'或'GUEST'
+        const roles = userInfo.roles || [];
+        const isGuestUser = roles.some(r => r.toLowerCase() === 'guest') || 
+                           userInfo.role?.toLowerCase() === 'guest';
+        setIsGuest(isGuestUser);
 
         // 启动token刷新定时器
         startTokenRefreshTimer();
@@ -160,17 +167,22 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   /**
    * 登录
    */
-  const login = useCallback(async (username: string, password: string) => {
+  const login = useCallback(async (username: string, password: string, code?: string, uuid?: string) => {
     setLoading(true);
     try {
-      const { user: userInfo, accessToken, refreshToken } = await authApi.login(username, password);
+      const { user: userInfo, accessToken, refreshToken } = await authApi.login(username, password, code, uuid);
 
       // 保存tokens
       http.setAuthToken(accessToken, refreshToken);
 
       // 设置用户信息
       setUser(userInfo);
-      setIsGuest(false);
+      
+      // 检查是否为游客：roles包含'guest'或role为'guest'或'GUEST'
+      const roles = userInfo.roles || [];
+      const isGuestUser = roles.some(r => r.toLowerCase() === 'guest') || 
+                         userInfo.role?.toLowerCase() === 'guest';
+      setIsGuest(isGuestUser);
 
       // 启动token刷新定时器
       startTokenRefreshTimer();
@@ -212,6 +224,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
       // 设置用户信息
       setUser(userInfo);
+      
+      // 游客登录始终设置为游客
       setIsGuest(true);
 
       // 启动token刷新定时器
@@ -250,7 +264,12 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     try {
       const userInfo = await authApi.getCurrentUser();
       setUser(userInfo);
-      setIsGuest(userInfo.role === 'GUEST');
+      
+      // 检查是否为游客：roles包含'guest'或role为'guest'或'GUEST'
+      const roles = userInfo.roles || [];
+      const isGuestUser = roles.some(r => r.toLowerCase() === 'guest') || 
+                         userInfo.role?.toLowerCase() === 'guest';
+      setIsGuest(isGuestUser);
     } catch (error) {
       console.error('刷新用户信息失败:', error);
       throw error;
@@ -283,6 +302,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     user,
     isAuthenticated: !!user,
     isGuest,
+    canCreateTask: !!user && !isGuest,
     loading,
     tokenRemainingTime,
     login,

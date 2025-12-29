@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { Link, useSearchParams } from 'react-router-dom';
+import { Link, useSearchParams, useNavigate } from 'react-router-dom';
 import { Card, CardContent, CardHeader, CardTitle } from './ui/card';
 import { Button } from './ui/button';
 import { Input } from './ui/input';
@@ -21,6 +21,8 @@ import {
   Edit,
   Trash2
 } from 'lucide-react';
+import { toast } from 'sonner';
+import { useAuth } from '../contexts/AuthContext';
 // API调用: 引入任务管理相关API函数
 import {
   getTasks,
@@ -38,6 +40,21 @@ import {
 import { BUSINESS_CONSTANTS } from '../config';
 
 export function TaskList() {
+  const navigate = useNavigate();
+  const { user, isAuthenticated, isGuest, canCreateTask } = useAuth();
+
+  // 权限检查 - 编辑和删除需要管理员权限
+  const canEditTask = isAuthenticated && !isGuest && (
+    user?.permissions?.includes('task:edit') ||
+    user?.roles?.some(r => r.toUpperCase() === 'ADMIN') ||
+    user?.role?.toUpperCase() === 'ADMIN'
+  );
+  const canDeleteTask = isAuthenticated && !isGuest && (
+    user?.permissions?.includes('task:delete') ||
+    user?.roles?.some(r => r.toUpperCase() === 'ADMIN') ||
+    user?.role?.toUpperCase() === 'ADMIN'
+  );
+
   // API集成: 任务列表状态管理
   const [tasks, setTasks] = useState<TaskHistoryItem[]>([]);
   const [loading, setLoading] = useState(true);
@@ -283,6 +300,14 @@ export function TaskList() {
 
   // 处理删除任务
   const handleDeleteTask = async (taskId: string) => {
+    if (!canDeleteTask) {
+      toast.error('当前用户无权限操作，请联系管理员', {
+        position: 'top-right',
+        duration: 3000,
+      });
+      return;
+    }
+
     try {
       console.log('开始删除任务:', taskId);
       await deleteReviewTask(taskId);
@@ -333,10 +358,24 @@ export function TaskList() {
         });
         setTasks(adaptedTasks);
       }
+      
+      toast.success('任务删除成功');
     } catch (error) {
       console.error('删除任务失败:', error);
-      // TODO: 显示错误提示
+      toast.error('删除任务失败，请稍后重试');
     }
+  };
+
+  // 处理创建任务 - 导航到合同上传页面
+  const handleCreateTask = () => {
+    if (!canCreateTask) {
+      toast.error('当前用户无权限操作，请联系管理员', {
+        position: 'top-right',
+        duration: 3000,
+      });
+      return;
+    }
+    navigate('/contracts/new');
   };
 
   return (
@@ -349,11 +388,12 @@ export function TaskList() {
             查看和管理所有合同审查任务
           </p>
         </div>
-        <Button asChild>
-          <Link to="/contracts/new">
-            <Plus className="h-4 w-4 mr-2" />
-            新建审查
-          </Link>
+        <Button 
+          onClick={handleCreateTask}
+          disabled={!canCreateTask}
+        >
+          <Plus className="h-4 w-4 mr-2" />
+          新建审查
         </Button>
       </div>
 
@@ -530,11 +570,22 @@ export function TaskList() {
                       <div className="flex items-center space-x-1">
                         {/* 根据isDraft显示不同的按钮 */}
                         {task.isDraft ? (
-                          <Button variant="ghost" size="sm" asChild>
-                            <Link to={buildEditTaskUrl(task)} title="编辑草稿">
+                          canEditTask ? (
+                            <Button variant="ghost" size="sm" asChild>
+                              <Link to={buildEditTaskUrl(task)} title="编辑草稿">
+                                <Edit className="h-4 w-4" />
+                              </Link>
+                            </Button>
+                          ) : (
+                            <Button 
+                              variant="ghost" 
+                              size="sm"
+                              title="编辑草稿"
+                              onClick={() => toast.error('当前用户无权限操作，请联系管理员', { position: 'top-right' })}
+                            >
                               <Edit className="h-4 w-4" />
-                            </Link>
-                          </Button>
+                            </Button>
+                          )
                         ) : (
                           <Button variant="ghost" size="sm" asChild>
                             <Link to={`/tasks/${task.id}`} title="查看详情">
@@ -553,35 +604,47 @@ export function TaskList() {
                         )}
 
                         {/* 删除任务按钮 */}
-                        <AlertDialog>
-                          <AlertDialogTrigger asChild>
-                            <Button
-                              variant="ghost"
-                              size="sm"
-                              className="text-red-600 hover:text-red-700 hover:bg-red-50"
-                              title="删除任务"
-                            >
-                              <Trash2 className="h-4 w-4" />
-                            </Button>
-                          </AlertDialogTrigger>
-                          <AlertDialogContent>
-                            <AlertDialogHeader>
-                              <AlertDialogTitle>确认删除任务</AlertDialogTitle>
-                              <AlertDialogDescription>
-                                您确定要删除任务 "{task.taskName}" 吗？此操作不可撤销。
-                              </AlertDialogDescription>
-                            </AlertDialogHeader>
-                            <AlertDialogFooter>
-                              <AlertDialogCancel>取消</AlertDialogCancel>
-                              <AlertDialogAction
-                                onClick={() => handleDeleteTask(task.id)}
-                                className="bg-red-600 hover:bg-red-700"
+                        {canDeleteTask ? (
+                          <AlertDialog>
+                            <AlertDialogTrigger asChild>
+                              <Button
+                                variant="ghost"
+                                size="sm"
+                                className="text-red-600 hover:text-red-700 hover:bg-red-50"
+                                title="删除任务"
                               >
-                                删除
-                              </AlertDialogAction>
-                            </AlertDialogFooter>
-                          </AlertDialogContent>
-                        </AlertDialog>
+                                <Trash2 className="h-4 w-4" />
+                              </Button>
+                            </AlertDialogTrigger>
+                            <AlertDialogContent>
+                              <AlertDialogHeader>
+                                <AlertDialogTitle>确认删除任务</AlertDialogTitle>
+                                <AlertDialogDescription>
+                                  您确定要删除任务 "{task.taskName}" 吗？此操作不可撤销。
+                                </AlertDialogDescription>
+                              </AlertDialogHeader>
+                              <AlertDialogFooter>
+                                <AlertDialogCancel>取消</AlertDialogCancel>
+                                <AlertDialogAction
+                                  onClick={() => handleDeleteTask(task.id)}
+                                  className="bg-red-600 hover:bg-red-700"
+                                >
+                                  删除
+                                </AlertDialogAction>
+                              </AlertDialogFooter>
+                            </AlertDialogContent>
+                          </AlertDialog>
+                        ) : (
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            className="text-red-600 hover:text-red-700 hover:bg-red-50"
+                            title="删除任务"
+                            onClick={() => toast.error('当前用户无权限操作，请联系管理员', { position: 'top-right' })}
+                          >
+                            <Trash2 className="h-4 w-4" />
+                          </Button>
+                        )}
                       </div>
                     </TableCell>
                   </TableRow>
@@ -595,8 +658,11 @@ export function TaskList() {
               <FileText className="h-12 w-12 text-gray-400 mx-auto mb-4" />
               <h3 className="text-lg font-medium text-gray-900 mb-2">暂无任务</h3>
               <p className="text-gray-600 mb-4">没有找到符合条件的审查任务</p>
-              <Button asChild>
-                <Link to="/contracts/new">创建首个审查任务</Link>
+              <Button
+                onClick={handleCreateTask}
+                disabled={!canCreateTask}
+              >
+                创建首个审查任务
               </Button>
             </div>
           )}

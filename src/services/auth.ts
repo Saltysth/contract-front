@@ -3,6 +3,7 @@
  *
  * 功能：
  * - 登录/注册/游客登录
+ * - 验证码获取
  * - Token管理（JWT + Refresh Token）
  * - 用户信息获取
  * - 路由菜单获取
@@ -19,6 +20,15 @@ export interface LoginResponse {
   accessToken: string;
   refreshToken: string;
   expiresIn?: number; // access token过期时间（秒）
+}
+
+/**
+ * 验证码响应
+ */
+export interface CaptchaResponse {
+  captchaEnabled: boolean; // 是否启用验证码
+  img?: string; // base64编码的验证码图片
+  uuid?: string; // 验证码唯一标识
 }
 
 /**
@@ -135,17 +145,39 @@ export async function refreshAccessToken(): Promise<RefreshTokenResponse> {
 // ==================== 认证API ====================
 
 /**
+ * 获取验证码
+ * @returns Promise<CaptchaResponse>
+ */
+export async function getCaptcha(): Promise<CaptchaResponse> {
+  const response = await http.get<CaptchaResponse>(
+    '/csr/captchaImage',
+    { requireAuth: false }
+  );
+
+  return response;
+}
+
+/**
  * 登录
  * @param username 用户名/邮箱/手机号
  * @param password 密码
+ * @param code 验证码（可选）
+ * @param uuid 验证码UUID（可选）
  * @returns Promise<LoginResponse>
  */
-export async function login(username: string, password: string): Promise<LoginResponse> {
+export async function login(
+  username: string,
+  password: string,
+  code?: string,
+  uuid?: string
+): Promise<LoginResponse> {
   const response = await http.post<LoginResponse>(
     '/auth/login',
     {
       username,
       password,
+      code,
+      uuid,
     },
     { requireAuth: false }
   );

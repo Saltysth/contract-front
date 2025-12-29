@@ -1,5 +1,6 @@
 import React, { Suspense } from 'react';
 import { BrowserRouter as Router, Routes, Route, Navigate, useLocation } from 'react-router-dom';
+import { toast } from 'sonner';
 import { Toaster } from './components/ui/sonner';
 import { Header } from './components/Header';
 import { AuthProvider, useAuth } from './contexts/AuthContext';
@@ -38,9 +39,26 @@ function ProtectedRoute({ children, requireAuth }: { children: React.ReactNode; 
 // 应用内容组件（需要在 AuthProvider 内部）
 function AppContent() {
   const location = useLocation();
+  const { isAuthenticated, loading } = useAuth();
   
   // 判断是否是登录/注册页面
   const isAuthPage = location.pathname === '/login' || location.pathname === '/register';
+
+  // 在非登录页面检查登录状态并提示
+  React.useEffect(() => {
+    if (!loading && !isAuthPage && !isAuthenticated) {
+      // 延迟显示提示，避免在页面加载时立即显示
+      const timer = setTimeout(() => {
+        const { toast } = require('./components/ui/sonner');
+        toast.info('未登陆用户只开放部分功能', {
+          duration: 5000,
+          position: 'top-right',
+        });
+      }, 500);
+      
+      return () => clearTimeout(timer);
+    }
+  }, [isAuthenticated, loading, isAuthPage]);
 
   return (
     <div className="min-h-screen bg-gray-50">

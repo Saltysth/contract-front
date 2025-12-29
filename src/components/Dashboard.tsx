@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from './ui/card';
 import { Button } from './ui/button';
 import { Badge } from './ui/badge';
@@ -19,6 +19,8 @@ import {
   Target
 } from 'lucide-react';
 import { StatusBadge, RiskBadge } from './StatusBadge';
+import { toast } from 'sonner';
+import { useAuth } from '../contexts/AuthContext';
 // API调用: 引入任务历史获取函数和系统健康状态函数
 import { getTaskHistory, getSystemHealth, ServiceHealthStatus } from '../services/api';
 
@@ -67,11 +69,25 @@ export function Dashboard() {
   // API集成: 仪表板数据状态管理
   const [dashboardData, setDashboardData] = useState<DashboardStats | null>(null);
   const [loading, setLoading] = useState(true);
+  const navigate = useNavigate();
+  const { isAuthenticated, isGuest, canCreateTask } = useAuth();
 
   // 系统状态管理
   const [systemServices, setSystemServices] = useState<ServiceHealthStatus[]>([]);
   const [systemStatusLoading, setSystemStatusLoading] = useState(true);
   const [lastUpdateTime, setLastUpdateTime] = useState<string>('');
+
+  // 处理创建任务按钮点击
+  const handleCreateTask = () => {
+    if (!canCreateTask) {
+      toast.error('当前用户无权限操作，请联系管理员', {
+        position: 'top-right',
+        duration: 3000,
+      });
+      return;
+    }
+    navigate('/contracts/new');
+  };
 
   // 状态翻译函数
   const translateStatus = (status: string): { text: string; color: string; bgColor: string } => {
@@ -233,11 +249,13 @@ export function Dashboard() {
             <h1 className="text-3xl font-medium text-gray-900">智能合同审查平台</h1>
             <p className="text-gray-600 mt-1">高效、准确、智能的合同风险识别与分析</p>
           </div>
-          <Button asChild size="lg">
-            <Link to="/contracts/new">
-              <Plus className="h-4 w-4 mr-2" />
-              创建审查任务
-            </Link>
+          <Button 
+            size="lg"
+            onClick={handleCreateTask}
+            disabled={!canCreateTask}
+          >
+            <Plus className="h-4 w-4 mr-2" />
+            创建审查任务
           </Button>
         </div>
 
@@ -451,11 +469,14 @@ export function Dashboard() {
                 </CardTitle>
               </CardHeader>
               <CardContent className="space-y-3">
-                <Button asChild className="w-full justify-start" variant="outline">
-                  <Link to="/contracts/new">
-                    <Plus className="h-4 w-4 mr-2" />
-                    创建新任务
-                  </Link>
+                <Button 
+                  className="w-full justify-start" 
+                  variant="outline"
+                  onClick={handleCreateTask}
+                  disabled={!canCreateTask}
+                >
+                  <Plus className="h-4 w-4 mr-2" />
+                  创建新任务
                 </Button>
                 
                 <Button asChild className="w-full justify-start" variant="outline">

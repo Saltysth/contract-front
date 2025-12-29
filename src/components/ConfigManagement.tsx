@@ -1,12 +1,54 @@
 import React, { useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from './ui/tabs';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from './ui/card';
 import { ReviewRuleManagement } from './ReviewRuleManagement';
 import { PromptRuleManagement } from './PromptRuleManagement';
-import { Settings, FileText, BookOpen, Database } from 'lucide-react';
+import { Settings, FileText, BookOpen, Database, ShieldAlert } from 'lucide-react';
+import { useAuth } from '../contexts/AuthContext';
+import { checkRole } from '../utils/permission';
 
 export function ConfigManagement() {
   const [activeTab, setActiveTab] = useState('review-rules');
+  const { user } = useAuth();
+  const navigate = useNavigate();
+
+  // 检查用户是否有 admin 角色
+  const hasAdminRole = checkRole(user, 'admin');
+
+  // 如果没有 admin 角色，显示无权限提示
+  if (!hasAdminRole) {
+    return (
+      <div className="container mx-auto px-6 py-8 max-w-7xl">
+        <Card className="border-red-200 bg-red-50">
+          <CardHeader>
+            <div className="flex items-center space-x-3">
+              <div className="w-12 h-12 bg-red-600 rounded-lg flex items-center justify-center">
+                <ShieldAlert className="h-6 w-6 text-white" />
+              </div>
+              <div>
+                <CardTitle className="text-red-900">访问受限</CardTitle>
+                <CardDescription className="text-red-700">
+                  您没有权限访问此页面
+                </CardDescription>
+              </div>
+            </div>
+          </CardHeader>
+          <CardContent>
+            <p className="text-red-800 mb-4">
+              配置管理功能仅对管理员开放。如需访问此功能，请联系系统管理员获取相应权限。
+            </p>
+            <button
+              onClick={() => navigate('/')}
+              className="px-4 py-2 bg-red-600 text-white rounded-lg hover:bg-red-700 transition-colors"
+            >
+              返回首页
+            </button>
+          </CardContent>
+        </Card>
+      </div>
+    );
+  }
 
   return (
     <div className="container mx-auto px-6 py-8 max-w-7xl">
