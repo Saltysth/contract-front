@@ -26,6 +26,8 @@ export interface User {
   roles?: string[];  // 支持多角色
   permissions?: string[];  // 用户权限列表
   createdAt?: string;
+  // 游客用户特有字段
+  guestUuid?: string;
 }
 
 /**
@@ -80,29 +82,33 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       const accessToken = http.getAccessToken();
       const refreshToken = http.getRefreshToken();
 
-      // 只有在存在 token 时才尝试获取用户信息
-      if (!accessToken || !refreshToken) {
+      // 只有在存在 accessToken 时才尝试获取用户信息
+      if (!accessToken) {
         // 没有 token，直接设置为未登录状态
         setLoading(false);
         return;
       }
 
       try {
-        // 预刷新token（如果即将过期）
-        await http.preRefreshIfNeeded();
+        // 如果有 refreshToken，预刷新token（如果即将过期）
+        if (refreshToken) {
+          await http.preRefreshIfNeeded();
+        }
 
         // 尝试获取用户信息
         const userInfo = await authApi.getCurrentUser();
         setUser(userInfo);
-        
+
         // 检查是否为游客：roles包含'guest'或role为'guest'或'GUEST'
         const roles = userInfo.roles || [];
-        const isGuestUser = roles.some(r => r.toLowerCase() === 'guest') || 
+        const isGuestUser = roles.some(r => r.toLowerCase() === 'guest') ||
                            userInfo.role?.toLowerCase() === 'guest';
         setIsGuest(isGuestUser);
 
-        // 启动token刷新定时器
-        startTokenRefreshTimer();
+        // 启动token刷新定时器（游客用户现在也有refreshToken）
+        if (refreshToken) {
+          startTokenRefreshTimer();
+        }
       } catch (error) {
         console.error('初始化认证失败:', error);
         // 清除无效token
@@ -217,6 +223,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const guestLogin = useCallback(async () => {
     setLoading(true);
     try {
+      // 游客登录现在返回和普通登录相同的格式：{user, accessToken, refreshToken}
       const { user: userInfo, accessToken, refreshToken } = await authApi.guestLogin();
 
       // 保存tokens
@@ -224,7 +231,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
       // 设置用户信息
       setUser(userInfo);
-      
+
       // 游客登录始终设置为游客
       setIsGuest(true);
 

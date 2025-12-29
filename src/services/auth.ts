@@ -9,11 +9,11 @@
  * - 路由菜单获取
  */
 
-import http from '../utils/http';
+import http, { getGuestUUID, saveGuestUUID, initGuestUUID, clearGuestUUID } from '../utils/http';
 import type { User } from '../contexts/AuthContext';
 
 /**
- * 登录响应
+ * 登录响应（正式用户和游客登录通用）
  */
 export interface LoginResponse {
   user: User;
@@ -206,14 +206,43 @@ export async function register(username: string, email: string, password: string
 
 /**
  * 游客登录
+ *
+ * 接口: POST /guest/login
+ * 请求参数: {"guestUuid": "游客UUID（不超过20位）"}
+ * 响应: 与普通登录相同 {user, accessToken, refreshToken}
+ *
+ * 逻辑：
+ * 1. 首次登录：检查本地是否有UUID，没有则生成，发送请求携带UUID
+ * 2. 后续登录：自动携带Cookie中的UUID（由请求拦截器处理）
+ * 3. 服务器返回用户信息和tokens
+ * 4. 用户信息中包含guestUuid字段
+ *
  * @returns Promise<LoginResponse>
  */
 export async function guestLogin(): Promise<LoginResponse> {
+  console.log('[guestLogin] Starting guest login...');
+
+  // 初始化游客UUID（如果不存在则生成新的）
+  const guestUUID = initGuestUUID();
+  console.log('[guestLogin] Using guest UUID:', guestUUID);
+
+  // 发送游客登录请求
+  // 请求拦截器会自动添加：
+  // 1. X-Forwarded-For 和 X-Real-IP 请求头（IP相关）
+  // 2. X-Guest-UUID 请求头（已有UUID）
   const response = await http.post<LoginResponse>(
-    '/auth/guest',
-    {},
+    '/guest/login',
+    { guestUuid: guestUUID },  // 请求体中携带guestUuid
     { requireAuth: false }
   );
+
+  console.log('[guestLogin] Server response:', response);
+
+  // 保存游客UUID（从返回的用户信息中获取）
+  if (response.user?.guestUuid) {
+    saveGuestUUID(response.user.guestUuid);
+    console.log('[guestLogin] Saved guest UUID from user:', response.user.guestUuid);
+  }
 
   return response;
 }
@@ -244,6 +273,9 @@ export async function logout(): Promise<void> {
   } finally {
     // 无论是否成功，都清除本地tokens
     clearTokens();
+    // 不清除游客UUID的LocalStorage，保留游客身份以便下次复用
+    // Cookie会被清除（用于身份验证），但LocalStorage保留（用于游客UUID持久化）
+    clearGuestUUID(false); // false = 不清除LocalStorage
   }
 }
 

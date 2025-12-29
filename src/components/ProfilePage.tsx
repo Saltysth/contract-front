@@ -8,7 +8,8 @@
  * - 账户信息展示
  */
 
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthContext';
 import { validateEmail, validatePassword } from '../utils/crypto';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from './ui/card';
@@ -36,8 +37,15 @@ import {
 import { toast } from 'sonner@2.0.3';
 
 export function ProfilePage() {
+  const navigate = useNavigate();
   const { user, isGuest, updateUser } = useAuth();
   const [activeTab, setActiveTab] = useState('info');
+
+  // 页面加载时显示"即将上线"提示并跳转回首页
+  useEffect(() => {
+    toast.info('个人中心即将上线，敬请期待');
+    navigate('/');
+  }, [navigate]);
 
   // 个人信息编辑
   const [infoLoading, setInfoLoading] = useState(false);

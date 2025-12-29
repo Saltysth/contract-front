@@ -15,7 +15,149 @@ import { getApiUrl, API_CONFIG } from '../config';
 const BASE_URL = API_CONFIG.BASE_URL;
 const ACCESS_TOKEN_KEY = 'access_token';
 const REFRESH_TOKEN_KEY = 'refresh_token';
+const GUEST_UUID_KEY = 'guest_uuid';
+const GUEST_COOKIE_NAME = 'guest_uuid';
 const TOKEN_REFRESH_THRESHOLD = 5 * 60 * 1000; // Token过期前5分钟开始刷新
+
+// 游客UUID Cookie过期时间（30天）
+const GUEST_COOKIE_EXPIRY_DAYS = 30;
+
+/**
+ * 生成游客UUID（不超过20位）
+ * 使用时间戳后10位 + 随机数后9位
+ */
+export function generateGuestUUID(): string {
+  const timestamp = Date.now().toString().slice(-10); // 时间戳后10位
+  const random = Math.random().toString(36).substring(2, 11).padEnd(9, '0'); // 随机9位
+  return `${timestamp}${random}`; // 总共19位，不超过20位
+}
+
+/**
+ * 获取客户端IP地址
+ * 尝试从多个可能的请求头中获取IP
+ */
+export function getClientIp(): string {
+  // 在浏览器环境中，我们无法直接获取真实IP
+  // 这个值会被请求拦截器设置到请求头中
+  // 后端会从实际的请求头中获取真实IP
+  return 'unknown';
+}
+
+/**
+ * 设置Cookie
+ * @param name Cookie名称
+ * @param value Cookie值
+ * @param days 过期天数
+ */
+export function setCookie(name: string, value: string, days: number = GUEST_COOKIE_EXPIRY_DAYS): void {
+  const expires = new Date();
+  expires.setTime(expires.getTime() + days * 24 * 60 * 60 * 1000);
+  // 不设置domain，使用当前域名（确保同域名下可共享）
+  const cookieValue = `${name}=${value};expires=${expires.toUTCString()};path=/;SameSite=Lax`;
+  document.cookie = cookieValue;
+  console.log(`[Cookie] Set ${name}=${value}, expires=${expires.toUTCString()}`);
+}
+
+/**
+ * 获取Cookie值
+ * @param name Cookie名称
+ * @returns Cookie值或null
+ */
+export function getCookie(name: string): string | null {
+  const nameEQ = `${name}=`;
+  const cookies = document.cookie.split(';');
+  for (let i = 0; i < cookies.length; i++) {
+    let cookie = cookies[i];
+    while (cookie.charAt(0) === ' ') {
+      cookie = cookie.substring(1, cookie.length);
+    }
+    if (cookie.indexOf(nameEQ) === 0) {
+      const value = cookie.substring(nameEQ.length, cookie.length);
+      console.log(`[Cookie] Get ${name}=${value}`);
+      return value;
+    }
+  }
+  console.log(`[Cookie] ${name} not found`);
+  return null;
+}
+
+/**
+ * 删除Cookie
+ * @param name Cookie名称
+ */
+export function deleteCookie(name: string): void {
+  document.cookie = `${name}=;expires=Thu, 01 Jan 1970 00:00:00 GMT;path=/`;
+  console.log(`[Cookie] Delete ${name}`);
+}
+
+/**
+ * 保存游客UUID到Cookie和LocalStorage
+ * @param uuid 游客UUID
+ */
+export function saveGuestUUID(uuid: string): void {
+  // 保存到Cookie（30天过期）
+  setCookie(GUEST_COOKIE_NAME, uuid, GUEST_COOKIE_EXPIRY_DAYS);
+  // 保存到LocalStorage（长期备份）
+  localStorage.setItem(GUEST_UUID_KEY, uuid);
+  console.log(`[GuestUUID] 💾 Saved to Cookie + LocalStorage: ${uuid}`);
+}
+
+/**
+ * 获取游客UUID
+ * 优先从Cookie读取，Cookie不存在时从LocalStorage读取
+ * @returns 游客UUID或null
+ */
+export function getGuestUUID(): string | null {
+  // 优先从Cookie读取
+  let uuid = getCookie(GUEST_COOKIE_NAME);
+  if (uuid) {
+    console.log(`[GuestUUID] ✓ Found in Cookie: ${uuid}`);
+    return uuid;
+  }
+  // Cookie不存在，尝试从LocalStorage恢复
+  uuid = localStorage.getItem(GUEST_UUID_KEY);
+  if (uuid) {
+    console.log(`[GuestUUID] ✓ Found in LocalStorage: ${uuid}, restoring Cookie`);
+    // 恢复Cookie
+    setCookie(GUEST_COOKIE_NAME, uuid, GUEST_COOKIE_EXPIRY_DAYS);
+    return uuid;
+  }
+  console.log(`[GuestUUID] ✗ Not found in Cookie or LocalStorage`);
+  return null;
+}
+
+/**
+ * 清除游客UUID
+ * @param clearStorage 是否同时清除LocalStorage（默认false，只清除Cookie）
+ * 游客UUID应该长期保留，除非用户主动清理浏览器数据
+ */
+export function clearGuestUUID(clearStorage: boolean = false): void {
+  deleteCookie(GUEST_COOKIE_NAME);
+  if (clearStorage) {
+    localStorage.removeItem(GUEST_UUID_KEY);
+    console.log(`[GuestUUID] 🗑 Cleared (Cookie + LocalStorage)`);
+  } else {
+    const uuid = localStorage.getItem(GUEST_UUID_KEY);
+    console.log(`[GuestUUID] 🍪 Cookie cleared, LocalStorage preserved: ${uuid}`);
+  }
+}
+
+/**
+ * 初始化游客UUID
+ * 如果不存在则生成新的UUID
+ * @returns 游客UUID
+ */
+export function initGuestUUID(): string {
+  let uuid = getGuestUUID();
+  if (!uuid) {
+    uuid = generateGuestUUID();
+    console.log(`[GuestUUID] ★ Generated NEW: ${uuid}`);
+    saveGuestUUID(uuid);
+  } else {
+    console.log(`[GuestUUID] ♻ Reusing existing: ${uuid}`);
+  }
+  return uuid;
+}
 
 // CSR API路径映射 (contract-security-ruoyi)
 // 前端调用路径 -> 后端实现路径（来自后端文档）
@@ -23,7 +165,7 @@ const CSR_API_PATH_MAP: Record<string, string> = {
   // 认证相关接口
   '/auth/register': '/register',
   '/auth/login': '/contract/auth/login',
-  '/auth/guest': '/auth/guest',
+  '/guest/login': '/guest/login',  // 游客登录
   '/auth/refresh': '/auth/refresh',
   '/auth/logout': '/auth/logout',
   '/auth/me': '/auth/me',
@@ -84,6 +226,7 @@ class HttpClient {
     this.instance = axios.create({
       baseURL: BASE_URL,
       timeout: 30000,
+      withCredentials: true, // 允许携带Cookie，确保游客UUID等Cookie能正确发送
       headers: {
         'Content-Type': 'application/json',
       },
@@ -116,10 +259,29 @@ class HttpClient {
         // 禁用浏览器的 Basic Auth 弹窗
         config.headers['X-Requested-With'] = 'XMLHttpRequest';
 
+        // 添加IP相关请求头（用于游客登录等场景）
+        // 浏览器端无法获取真实IP，这些请求头会被反向代理替换
+        const clientIp = getClientIp();
+        config.headers['X-Forwarded-For'] = clientIp;
+        config.headers['X-Real-IP'] = clientIp;
+        config.headers['Proxy-Client-IP'] = clientIp;
+        config.headers['WL-Proxy-Client-IP'] = clientIp;
+
+        // 如果是游客登录请求，尝试添加已有的游客UUID到请求头
+        if (config.url?.includes('/guest/login')) {
+          const guestUUID = getGuestUUID();
+          if (guestUUID) {
+            config.headers['X-Guest-UUID'] = guestUUID;
+            console.log(`[Request] Adding X-Guest-UUID header: ${guestUUID}`);
+          } else {
+            console.log(`[Request] No existing guest UUID found, will generate new`);
+          }
+        }
+
         // 构建完整URL - 使用CSR API映射
         if (config.url && !config.url.startsWith('http')) {
-          // 检查是否是认证相关的路径
-          if (config.url.startsWith('/auth/') || config.url.startsWith('/user/')) {
+          // 检查是否是认证相关的路径或游客登录
+          if (config.url.startsWith('/auth/') || config.url.startsWith('/user/') || config.url.startsWith('/guest/')) {
             config.url = getCsrApiUrl(config.url);
           } else {
             config.url = getApiUrl(config.url);

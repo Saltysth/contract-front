@@ -40,7 +40,11 @@ export function UserMenu() {
   };
 
   const handleProfileClick = () => {
-    navigate('/profile');
+    toast.info('个人中心即将上线，敬请期待');
+  };
+
+  const handleSettingsClick = () => {
+    toast.info('账户设置即将上线，敬请期待');
   };
 
   // 未登录状态 - 跳转到登录页
@@ -105,7 +109,7 @@ export function UserMenu() {
           <span>个人中心</span>
         </DropdownMenuItem>
 
-        <DropdownMenuItem onClick={handleProfileClick} className="cursor-pointer">
+        <DropdownMenuItem onClick={handleSettingsClick} className="cursor-pointer">
           <Settings className="mr-2 h-4 w-4" />
           <span>账户设置</span>
         </DropdownMenuItem>
