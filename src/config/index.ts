@@ -16,9 +16,10 @@ const getEnv = (key: string, defaultValue: string = ''): string => {
  * API配置
  */
 export const API_CONFIG = {
-  // API基础URL - 开发环境使用代理,生产环境使用实际地址
-  // BASE_URL: getEnv('VITE_API_BASE_URL', 'http://49.234.23.207:9090'),
-  BASE_URL: getEnv('VITE_API_BASE_URL', ''),  // 开发环境使用空字符串,通过Vite代理转发
+  // API基础URL
+  // 开发环境：使用空字符串，通过Vite代理转发
+  // 生产环境：使用环境变量配置的完整地址（包含端口9090）
+  BASE_URL: getEnv('VITE_API_BASE_URL', ''),
 
   // API超时时间（毫秒）
   TIMEOUT: 30000,

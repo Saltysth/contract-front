@@ -5,3 +5,11 @@
 /.idea/
 /.codebuddy/
 /build.zip
+
+# 环境变量文件（包含敏感信息）
+.env.local
+.env.production
+.env.development
+
+# 保留环境变量示例文件
+!.env.production.example

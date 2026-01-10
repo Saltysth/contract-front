@@ -4,7 +4,6 @@
  * 功能：
  * - 用户名/密码登录
  * - 验证码验证
- * - 记住密码
  * - 游客模式登录
  * - 跳转注册
  * - 登录后重定向
@@ -16,12 +15,10 @@ import { useAuth } from '../contexts/AuthContext';
 import { Button } from '../components/ui/button';
 import { Input } from '../components/ui/input';
 import { Label } from '../components/ui/label';
-import { Checkbox } from '../components/ui/checkbox';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '../components/ui/card';
 import { toast } from 'sonner';
 import { LogIn, UserPlus, Users, RefreshCw } from 'lucide-react';
 import * as authApi from '../services/auth';
-import { saveLoginInfo, getLoginInfo, clearLoginInfo } from '../utils/cookie';
 
 interface CaptchaData {
   captchaEnabled: boolean;
@@ -37,7 +34,6 @@ export default function LoginPage() {
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const [captchaCode, setCaptchaCode] = useState('');
-  const [rememberMe, setRememberMe] = useState(false);
   const [loading, setLoading] = useState(false);
   const [captchaLoading, setCaptchaLoading] = useState(false);
 
@@ -56,17 +52,9 @@ export default function LoginPage() {
     }
   }, [isAuthenticated, navigate, from]);
 
-  // 组件加载时获取验证码和读取记住的密码
+  // 组件加载时获取验证码
   useEffect(() => {
     fetchCaptcha();
-
-    // 读取记住的登录信息
-    const savedInfo = getLoginInfo();
-    if (savedInfo.rememberMe) {
-      setUsername(savedInfo.username);
-      setPassword(savedInfo.password);
-      setRememberMe(true);
-    }
   }, []);
 
   // 获取验证码
@@ -121,18 +109,10 @@ export default function LoginPage() {
       // 调用登录API（传递验证码参数）
       await login(username, password, captchaCode, captchaUuid);
 
-      // 登录成功，处理记住密码
-      saveLoginInfo(username, password, rememberMe);
-
       toast.success('登录成功');
       navigate(from, { replace: true });
     } catch (err: any) {
       console.error('登录失败:', err);
-
-      // 登录失败，如果勾选了记住密码则清除
-      if (rememberMe) {
-        clearLoginInfo();
-      }
 
       // 刷新验证码
       fetchCaptcha();
@@ -241,22 +221,6 @@ export default function LoginPage() {
                   title="刷新验证码"
                 />
               </div>
-            </div>
-
-            {/* 记住密码 */}
-            <div className="flex items-center space-x-2">
-              <Checkbox
-                id="remember"
-                checked={rememberMe}
-                onCheckedChange={(checked) => setRememberMe(checked === true)}
-                disabled={loading}
-              />
-              <Label
-                htmlFor="remember"
-                className="text-sm font-normal cursor-pointer select-none"
-              >
-                记住密码
-              </Label>
             </div>
 
             <Button
