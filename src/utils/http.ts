@@ -365,6 +365,45 @@ class HttpClient {
     if (data && typeof data === 'object' && 'code' in data) {
       const apiResponse = data as ApiResponse;
 
+      // 业务码为401，需要触发token刷新
+      if (apiResponse.code === 401) {
+        const originalRequest = response.config as RequestConfig;
+
+        // 如果不需要认证或跳过刷新，直接reject
+        if (originalRequest?.requireAuth === false || originalRequest?.skipRefresh) {
+          return Promise.reject(new Error(apiResponse.msg || '认证失败'));
+        }
+
+        // 如果已经在刷新token，将请求加入队列
+        if (this.isRefreshing) {
+          return this.addToRefreshQueue();
+        }
+
+        // 开始刷新token
+        return (async () => {
+          try {
+            const newToken = await this.refreshAccessToken();
+            this.setAccessToken(newToken);
+
+            // 更新原始请求的token并重新执行
+            const updatedRequest = {
+              ...originalRequest,
+              headers: {
+                ...originalRequest.headers,
+                Authorization: `Bearer ${newToken}`,
+              },
+            };
+
+            // 重新执行原始请求
+            return this.instance(updatedRequest);
+          } catch (refreshError) {
+            // 刷新失败，清空tokens并触发登出
+            this.handleRefreshFailed();
+            return Promise.reject(refreshError);
+          }
+        })();
+      }
+
       // 支持两种业务码格式：0 表示成功（部分接口）或 200 表示成功（标准格式）
       // 如果业务码不为0或200，视为业务错误
       if (apiResponse.code !== 200 && apiResponse.code !== 0) {
@@ -452,7 +491,52 @@ class HttpClient {
         },
       });
 
-      const { accessToken, refreshToken: newRefreshToken } = response.data.data;
+      console.log('[Refresh] Response:', response.data);
+
+      // 后端可能返回多种格式：
+      // 1. 标准格式：{code: 200, msg: "...", data: {accessToken, refreshToken}}
+      // 2. 登录格式：{code: 200, msg: "...", accessToken, refreshToken}
+      // 3. 直接格式：{accessToken, refreshToken}
+      let accessToken: string;
+      let newRefreshToken: string | undefined;
+
+      // 检查响应格式
+      if (response.data && typeof response.data === 'object') {
+        // 首先检查业务码
+        if ('code' in response.data) {
+          const code = response.data.code;
+          // 检查是否成功（code为200或0）
+          if (code !== 200 && code !== 0) {
+            throw new Error(response.data.msg || 'Refresh token failed');
+          }
+
+          // 优先从data.data获取，如果没有则从根级别获取
+          if (response.data.data && typeof response.data.data === 'object' && 'accessToken' in response.data.data) {
+            // 标准格式：{code: 200, data: {accessToken, refreshToken}}
+            const data = response.data.data;
+            accessToken = data.accessToken;
+            newRefreshToken = data.refreshToken;
+          } else if ('accessToken' in response.data) {
+            // 登录格式：{code: 200, accessToken, refreshToken}
+            accessToken = response.data.accessToken;
+            newRefreshToken = response.data.refreshToken;
+          } else {
+            throw new Error('Invalid response format: missing accessToken');
+          }
+        } else if ('accessToken' in response.data) {
+          // 直接格式（无code字段）：{accessToken, refreshToken}
+          accessToken = response.data.accessToken;
+          newRefreshToken = response.data.refreshToken;
+        } else {
+          throw new Error('Invalid response format: missing accessToken and code');
+        }
+      } else {
+        throw new Error('Invalid response format: response is not an object');
+      }
+
+      if (!accessToken) {
+        throw new Error('No access token in response');
+      }
 
       // 保存新的tokens
       this.setAccessToken(accessToken);
