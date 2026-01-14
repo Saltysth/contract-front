@@ -1,15 +1,65 @@
+# 依赖
 /node_modules/
-*.md
-/.vscode/
+package-lock.json
+
+# 构建产物
 /build/
-/.idea/
-/.codebuddy/
-/build.zip
+/dist/
+*.tsbuildinfo
 
 # 环境变量文件（包含敏感信息）
 .env.local
+.env.*.local
 .env.production
 .env.development
 
-# 保留环境变量示例文件
-!.env.production.example
+# 编辑器
+/.vscode/
+/.idea/
+/.codebuddy/
+*.swp
+*.swo
+*~
+
+# 操作系统
+.DS_Store
+.DS_Store?
+._*
+.Spotlight-V100
+.Trashes
+ehthumbs.db
+Thumbs.db
+
+# 日志
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+lerna-debug.log*
+
+# 临时文件
+/tmp/
+*.log
+*.tmp
+*.temp
+build.zip
+
+# 测试覆盖率
+/coverage
+
+# 其他
+.cache
+.parcel-cache
+.next
+.nuxt
+.vuepress/dist
+.serverless
+.fusebox
+.dynamodb
+.tern-port
+
+# 保留重要文档
+!README.md
+!CLAUDE.md
+!.env.example
+!.env.*.example
